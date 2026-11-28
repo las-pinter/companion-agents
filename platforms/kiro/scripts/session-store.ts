@@ -176,6 +176,9 @@ export function mapPayloads(
 	const pending = new Map<string, { agent: string; prompt: string; key: string }>();
 	let credits: CreditSplit | null = null;
 	let contextUsage: number | null = null;
+	/** The tool calls waiting for a result, by id; and the id-less ones in order. */
+	const pendingById = new Map<string, string>();
+	const pendingOrder: string[] = [];
 	/**
 	 * The last change key seen in a tool result of this turn. A model may pass
 	 * only the head of the printed brief to the reviewer, so the key would be
@@ -185,24 +188,32 @@ export function mapPayloads(
 
 	for (const payload of payloads) {
 		const type = typeof payload.type === "string" ? payload.type : "";
+		const at = typeof payload.timestamp === "string" ? payload.timestamp : undefined;
 		if (type === "user") {
 			lastKey = "";
+			// A new turn cannot inherit a call from the previous one.
+			pendingById.clear();
+			pendingOrder.length = 0;
 			const content = payload.content;
 			if (typeof content === "string" && content.trim() !== "") {
-				entries.push({ type: "message", message: { role: "user", content } });
+				entries.push({ type: "message", message: { role: "user", content }, timestamp: at });
 			}
 			continue;
 		}
 		if (type === "assistant") {
 			const content = payload.content;
 			if (typeof content === "string" && content.trim() !== "") {
-				entries.push({ type: "message", message: { role: "assistant", content: [{ type: "text", text: content }] } });
+				entries.push({ type: "message", message: { role: "assistant", content: [{ type: "text", text: content }] }, timestamp: at });
 			}
 			continue;
 		}
 		if (type === "tool_call") {
 			const kiroName = typeof payload.toolName === "string" ? payload.toolName : "";
 			const args = payload.args && typeof payload.args === "object" ? (payload.args as Record<string, unknown>) : {};
+			const name = kiroName === "load_resource" ? "read" : neutralTool(kiroName);
+			const callId = typeof payload.toolCallId === "string" ? payload.toolCallId : "";
+			if (callId) pendingById.set(callId, name);
+			else pendingOrder.push(name);
 			if (kiroName === "load_resource") {
 				const id = typeof args.id === "string" ? args.id : "";
 				const skill = id.startsWith("skill::") ? id.slice("skill::".length) : "";
@@ -211,8 +222,9 @@ export function mapPayloads(
 						type: "message",
 						message: {
 							role: "assistant",
-							content: [{ type: "toolCall", name: "read", arguments: { path: join(skillsDir, skill, "SKILL.md") } }],
+							content: [{ type: "toolCall", name: "read", arguments: { path: join(skillsDir, skill, "SKILL.md") }, id: callId }],
 						},
+						timestamp: at,
 					});
 				}
 				continue;
@@ -221,8 +233,9 @@ export function mapPayloads(
 				type: "message",
 				message: {
 					role: "assistant",
-					content: [{ type: "toolCall", name: neutralTool(kiroName), arguments: args }],
+					content: [{ type: "toolCall", name, arguments: args, id: callId }],
 				},
+				timestamp: at,
 			});
 			continue;
 		}
@@ -233,6 +246,21 @@ export function mapPayloads(
 					message: typeof payload.content === "string" ? payload.content : "",
 				});
 			}
+			const callId = typeof payload.toolCallId === "string" ? payload.toolCallId : "";
+			const named = callId ? pendingById.get(callId) : undefined;
+			if (callId) pendingById.delete(callId);
+			const fallbackName = named ?? pendingOrder.shift() ?? "";
+			const rawName = typeof payload.toolName === "string" && payload.toolName !== "" ? payload.toolName : fallbackName;
+			entries.push({
+				type: "message",
+				message: {
+					role: "toolResult",
+					toolName: rawName === "" ? "tool" : rawName === "load_resource" ? "read" : neutralTool(rawName),
+					toolCallId: callId,
+					content: typeof payload.content === "string" ? payload.content : "",
+				},
+				timestamp: at,
+			});
 			if (typeof payload.content === "string") {
 				// The review brief prints its scope; only a working-tree brief carries
 				// a key. A ref or path review clears the earlier brief's key so the
@@ -254,6 +282,8 @@ export function mapPayloads(
 				pending.set(subSessionId, { agent, prompt, key: changeKeyIn(prompt) || lastKey });
 				// The brief belongs to one run; a second run must bring its own.
 				lastKey = "";
+				// Time the reviewer run from its start, not from the turn that launched it.
+				if (agent === reviewer) entries.push({ type: "custom", customType: "companion-agents:review-start", timestamp: at });
 			}
 			continue;
 		}
@@ -270,9 +300,11 @@ export function mapPayloads(
 					entries.push({
 						type: "custom",
 						customType: "companion-agents:review",
-						data: { verdict },
+						data: { verdict }, timestamp: at,
 					});
 				}
+				// Close the span even when the run states no verdict.
+				entries.push({ type: "custom", customType: "companion-agents:review-end", timestamp: at });
 			}
 			continue;
 		}
@@ -306,10 +338,13 @@ export function readSession(kiroHome: string, sessionId: string): SessionFacts |
 	if (!dir) return null;
 	const meta = readSessionMeta(dir);
 	// The store wraps each payload as `{ id, timestamp, payload: { type, ... } }`;
-	// a flat line is tolerated for fixtures and older stores.
+	// a flat line is tolerated for fixtures and older stores. The wrapper
+	// timestamp is carried into the payload so the elapsed block can time it.
 	const payloads = readJsonLines(join(dir, "messages.jsonl")).map((line) => {
 		const inner = line.payload;
-		return inner && typeof inner === "object" ? (inner as Record<string, unknown>) : line;
+		const payload = inner && typeof inner === "object" ? { ...(inner as Record<string, unknown>) } : { ...line };
+		if (typeof line.timestamp === "string") payload.timestamp = line.timestamp;
+		return payload;
 	});
 	const facts = mapPayloads(payloads, { skillsDir: join(kiroHome, "skills") });
 	return { dir, meta, ...facts };

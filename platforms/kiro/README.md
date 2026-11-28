@@ -212,10 +212,10 @@ run the wrap-up there. A failed writer is silent by design.
 `/retro` is print-only. The Kiro branch of the shared skill runs
 `node --experimental-strip-types --no-warnings <payload>/platforms/kiro/scripts/retro.ts
 --session=<id>`, which reads the V3 store and the adapter state: tool calls,
-files changed, denied calls, compactions, stored review verdicts, permission
-decisions, credit split, context usage, sub-agent runs, hook invocations, the
-session log, and the model. It writes no files and prints the instruction
-plus a `## Session facts` table.
+files changed, the elapsed-time block, denied calls, compactions, stored
+review verdicts, permission decisions, credit split, context usage, sub-agent
+runs, hook invocations, the session log, and the model. It writes no files and
+prints the instruction plus a `## Session facts` table.
 
 ## Visualize
 
