@@ -10,7 +10,7 @@
 import { describe, test } from "node:test";
 import * as assert from "node:assert/strict";
 import type { EntryLike } from "../platforms/shared/compaction/manifest.ts";
-import { parseDecisions, RETRO_INSTRUCTION, retroMessage, sessionDecisions, summarizeSession, toolCalls } from "../platforms/shared/retro/retro.ts";
+import { activityReport, formatDuration, parseDecisions, RETRO_INSTRUCTION, retroMessage, sessionDecisions, summarizeSession, toolCalls } from "../platforms/shared/retro/retro.ts";
 
 function assistant(...calls: { name: string; args: Record<string, unknown> }[]): EntryLike {
 	return {
@@ -95,5 +95,70 @@ describe("pi retro: the facts", () => {
 		const message = retroMessage("/pkg/content/skills/retro/SKILL.md", "facts: none");
 		assert.match(message, /^Read the retro skill at \/pkg\/content\/skills\/retro\/SKILL\.md/);
 		assert.match(message, /facts: none$/);
+	});
+});
+
+describe("pi retro: the elapsed-time split", () => {
+	const at = (seconds: number): string => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds)).toISOString();
+
+	test("model, tool, reviewer, and unattributed time are split and sorted", () => {
+		const entries: FactEntry[] = [
+			{ type: "message", message: { role: "user", content: "go" }, timestamp: at(0) },
+			{ type: "message", message: { role: "assistant", content: [{ type: "text", text: "on it" }] }, timestamp: at(10) },
+			{ type: "message", message: { role: "toolResult", toolName: "bash", content: "done" }, timestamp: at(40) },
+			{ type: "custom", customType: "companion-agents:review-start", timestamp: at(50) },
+			{ type: "custom", customType: "companion-agents:review", data: { verdict: "Approve" }, timestamp: at(80) },
+			{ type: "custom", customType: "companion-agents:review-end", timestamp: at(80) },
+			{ type: "message", message: { role: "user", content: "thanks" }, timestamp: at(110) },
+		];
+		const facts = summarizeSession({ entries, decisions: [] });
+		assert.match(facts, /- elapsed: 1m 50s/);
+		assert.match(facts, /  - reviewer: 30s \(27%\)/);
+		assert.match(facts, /  - tool bash: 30s \(27%\)/);
+		assert.match(facts, /  - unattributed: 30s \(27%\)/);
+		assert.match(facts, /  - model: 20s \(18%\)/);
+	});
+
+	test("a missing or bad timestamp is skipped, not fatal", () => {
+		const entries: FactEntry[] = [
+			{ type: "message", message: { role: "user", content: "go" }, timestamp: at(0) },
+			{ type: "message", message: { role: "assistant", content: [] }, timestamp: "not a date" },
+			{ type: "message", message: { role: "assistant", content: [] }, timestamp: at(10) },
+		];
+		const report = activityReport(entries);
+		assert.equal(report?.elapsedMs, 10_000);
+		assert.deepEqual(report?.activities, [{ label: "model", ms: 10_000 }]);
+	});
+
+	test("entries without timestamps print no elapsed block", () => {
+		const facts = summarizeSession({ entries: [assistant({ name: "read", args: { path: "a.ts" } })], decisions: [] });
+		assert.doesNotMatch(facts, /- elapsed:/);
+	});
+
+	test("the cap folds the tail into other", () => {
+		const entries: FactEntry[] = [{ type: "message", message: { role: "user", content: "go" }, timestamp: at(0) }];
+		for (let index = 0; index < 7; index += 1) {
+			entries.push({ type: "message", message: { role: "toolResult", toolName: `t${index}`, content: "" }, timestamp: at((index + 1) * 10) });
+		}
+		const report = activityReport(entries);
+		assert.equal(report?.activities.length, 5);
+		assert.equal(report?.otherMs, 20_000);
+		assert.match(summarizeSession({ entries, decisions: [] }), /  - other: 20s \(29%\)/);
+	});
+
+	test("an out-of-order timestamp is skipped", () => {
+		const report = activityReport([
+			{ type: "message", message: { role: "user", content: "go" }, timestamp: at(10) },
+			{ type: "message", message: { role: "assistant", content: [] }, timestamp: at(5) },
+			{ type: "message", message: { role: "assistant", content: [] }, timestamp: at(20) },
+		]);
+		assert.equal(report?.elapsedMs, 10_000);
+		assert.deepEqual(report?.activities, [{ label: "model", ms: 10_000 }]);
+	});
+
+	test("durations format at the sub-second, minute, and hour boundaries", () => {
+		assert.equal(formatDuration(400), "<1s");
+		assert.equal(formatDuration(3_600_000), "1h");
+		assert.equal(formatDuration(3_720_000), "1h 2m");
 	});
 });
