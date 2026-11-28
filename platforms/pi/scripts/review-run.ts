@@ -83,22 +83,32 @@ export async function executeReview(
 	request: ReviewRequest,
 	signal?: AbortSignal,
 ): Promise<{ text: string; verdict: ReviewVerdict | null; key: string; notes: string[] }> {
-	const change = await readChange(pi, session.env.cwd);
-	const prepared = await prepareBrief(request.input, {
-		notesDir: session.env.notesDir,
-		git: async (args) => pi.exec("git", args, { cwd: session.env.cwd }),
-		dropped: request.dropped,
-	});
-	// Only a review of the whole working tree unlocks a commit of it. A named
-	// ref, range, or path list did not see the uncommitted change.
-	const key = prepared.workingTree ? reviewKey(change) : "";
-	const notes = prepared.notes;
-	const { text, verdict } = await runReviewer(pi, session.env.cwd, prepared.brief, signal);
-	if (verdict && key !== "") {
-		session.reviews.set(key, verdict);
-		pi.appendEntry("companion-agents:review", { at: new Date().toISOString(), key, verdict, files: change.files });
+	const at = (): string => new Date().toISOString();
+	// The retro times the reviewer from here, so the setup and the child run are
+	// both inside the span, not the turn that launched it.
+	pi.appendEntry("companion-agents:review-start", { at: at() });
+	try {
+		const change = await readChange(pi, session.env.cwd);
+		const prepared = await prepareBrief(request.input, {
+			notesDir: session.env.notesDir,
+			git: async (args) => pi.exec("git", args, { cwd: session.env.cwd }),
+			dropped: request.dropped,
+		});
+		// Only a review of the whole working tree unlocks a commit of it. A named
+		// ref, range, or path list did not see the uncommitted change.
+		const key = prepared.workingTree ? reviewKey(change) : "";
+		const notes = prepared.notes;
+		const { text, verdict } = await runReviewer(pi, session.env.cwd, prepared.brief, signal);
+		// The entry records the run; only a keyed, working-tree review unlocks a commit.
+		if (verdict) {
+			if (key !== "") session.reviews.set(key, verdict);
+			pi.appendEntry("companion-agents:review", { at: at(), key, verdict, files: change.files });
+		}
+		return { text, verdict, key, notes };
+	} finally {
+		// The end closes the span even when the child throws or states no verdict.
+		pi.appendEntry("companion-agents:review-end", { at: at() });
 	}
-	return { text, verdict, key, notes };
 }
 
 /** The ask when a commit has no covering review. */

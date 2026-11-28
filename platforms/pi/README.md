@@ -38,7 +38,8 @@ of `content/` names no harness.
     the session-log safety-net material.
   - `compaction/` — the reload manifest.
   - `review/` — the change, the brief, the verdict, and the commit gate.
-  - `retro/` — the session facts and the retro instruction.
+  - `retro/` — the session facts, the elapsed-time split, and the retro
+    instruction.
   - `context/` — the prompt sections built from `content/`; each adapter adds
     its platform note.
 - **Types** (`platforms/pi/types/pi-api.d.ts`, `pi-tui.d.ts`): mirrors of the
@@ -206,10 +207,11 @@ A session that ends without a wrap-up still leaves an entry.
 
 `/retro` is print-only. It reads the facts rather than the model's memory: the
 decisions log for this session (`verdict`, `source`, `reason` per tool call),
-the tool calls and changed files from the branch entries, the compactions, the
-stored review verdicts, and the session log when one exists.
-`platforms/shared/retro/retro.ts` does the counting and the caps; the command
-sends the facts plus the instruction to write nothing durable.
+the tool calls and changed files from the branch entries, the elapsed-time
+block, the compactions, the stored review verdicts, and the session log when
+one exists. `platforms/shared/retro/retro.ts` does the counting, the
+elapsed-time split, and the caps; the command sends the facts plus the
+instruction to write nothing durable.
 
 ## Permissions
 

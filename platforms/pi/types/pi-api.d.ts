@@ -23,9 +23,11 @@ declare module "@earendil-works/pi-coding-agent" {
 
 	export interface EntryLike {
 		type?: string;
-		message?: { role?: string; content?: unknown };
+		message?: { role?: string; content?: unknown; toolName?: string; toolCallId?: string };
 		customType?: string;
 		data?: unknown;
+		/** The session manager stamps every entry with its event time. */
+		timestamp?: string;
 	}
 
 	export interface CompactionResult {
