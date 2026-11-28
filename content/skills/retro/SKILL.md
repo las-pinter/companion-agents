@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Print-only blameless retrospective of the current companion session - the AAR spine, a 15-dimension sweep, and routed actions. Run it with /companion-agents:retro.
+description: Print-only blameless retrospective of the current companion session - the AAR spine, a 16-dimension sweep, and routed actions. Run it with /companion-agents:retro.
 disable-model-invocation: true
 ---
 
@@ -22,9 +22,9 @@ Claude Code's and does not apply.
 Review the current session and print the result in chat. Write nothing
 durable.
 
-On Pi, `/retro` gathers the session facts (tool calls, changed files,
-compactions, reviews, and every permission decision) and sends them with the
-path of this skill. On Kiro CLI, `/retro` loads this skill. On Claude Code,
+On Pi, `/retro` gathers the session facts (tool calls, changed files, the
+elapsed-time block, compactions, reviews, and every permission decision) and
+sends them with the path of this skill. On Kiro CLI, `/retro` loads this skill. On Claude Code,
 `/companion-agents:retro` starts the same work.
 
 The spine is the After Action Review (AAR). It has four parts:
@@ -53,6 +53,7 @@ subagent.
 | Permission rules | The `permissions` block of `~/.claude/settings.json`, `.claude/settings.json`, and `.claude/settings.local.json`, and the companion-agents PreToolUse hook (`platforms/claude/scripts/doctrine.ts` in the plugin folder). |
 | Permission audit log | None. The hook writes `doctrine.log` in the plugin data folder only when `COMPANION_AGENTS_DEBUG` is set. Use it as evidence only if it exists. |
 | Cost source | The `message.usage` fields: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, and `cache_read_input_tokens`, in the session and subagent transcripts. They give token counts, not money. Report the totals. |
+| Duration source | The elapsed-time block: `model`, each `tool <name>`, `reviewer`, and `unattributed`, with each share of the session. On Pi and Kiro it is already in the session facts; on Claude Code compute it from the transcript timestamps. |
 
 ## Review Scope
 
@@ -102,7 +103,7 @@ The repeated-mistake check reads the session logs files named in Review Scope.
 For a large transcript file, read only the fields you need. Do not load the
 whole file into context.
 
-## Step 2: Sweep the 15 Dimensions
+## Step 2: Sweep the 16 Dimensions
 
 Sweep every dimension below. Ask the listed question for each one. Keep the
 sweep internal. Print only a dimension with evidence.
@@ -124,6 +125,7 @@ sweep internal. Print only a dimension with evidence.
 | 13 | Update-surface routing | For each lesson, which surface should change? |
 | 14 | Plan upkeep | Did the task notes or the study change before the work changed, or after? |
 | 15 | Compaction and recovery | Did a compaction lose something the reload did not bring back? |
+| 16 | Bottleneck | Which activity held the largest share of elapsed time, and what would removing it buy? |
 
 ### Routing a Lesson
 
@@ -140,6 +142,32 @@ sweep internal. Print only a dimension with evidence.
 
 Use the token totals from the Cost source in Session Facts. When the
 transcript cannot be read, skip dimension 6 and say so in the output.
+
+### Duration Data
+
+The elapsed-time block groups time by activity. The largest aggregate total is
+the bottleneck candidate; a single large gap is not the basis.
+
+On Claude Code, compute the block once from the transcript timestamps:
+
+- `model`: the gap ending at an assistant message.
+- `tool <name>`: the gap ending at that tool's result.
+- `reviewer`: the span from the start of the review to its verdict. On Pi and
+  Kiro the start is the review-start marker and the end is the review entry.
+  On Claude Code the start is the assistant message that launches the review
+  (or the first timestamp in the reviewer subagent transcript) and the end is
+  the reviewer's completion. Do not count that span again as `tool Task` or
+  `model`.
+- `unattributed`: every other gap, including user think time, a stalled ask,
+  and a compaction pause.
+
+Print `- elapsed: <total>` and the five largest activities, largest first,
+with their share; fold the rest into `  - other: <total> (<share>)`. Use the
+same duration shape as the facts: `45s`, `12m 40s`, `1h 2m`. When the
+transcript has fewer than two timestamps, print no block and treat dimension
+16 as a blind spot.
+
+On Pi and Kiro, the session facts carry the block; use it as printed.
 
 ## Step 3: Print Findings
 
@@ -208,9 +236,51 @@ permission audit log.
 After the findings, print the dimension numbers that had no external evidence,
 or print `none`. This line is the blind-spot report.
 
+## Step 3.5: Name the Bottleneck
+
+After the blind-spot line, print exactly one bottleneck.
+
+A bottleneck is the activity with the largest share of the elapsed-time block:
+`model`, a `tool <name>`, `reviewer`, or `unattributed`. Use the block; do not
+pick a single large gap instead.
+
+Cite one external evidence item: the activity's elapsed line and share, a
+denial count, a review run, a compaction count, a token total, or an earlier
+session log path. A self-grade is not evidence.
+
+When the facts carry no timing evidence, replace the Bottleneck block with
+`Bottleneck: none - <reason>` and include 16 in the blind-spot line.
+
+### Recurrence
+
+Read the session logs named in Review Scope. When one earlier log shows the
+same activity as the constraint, label the bottleneck `recurring` and name that
+log. Otherwise label it `session-only`.
+
+### Elimination
+
+Propose one elimination, taking the highest rung that fits:
+
+1. **Remove** the step, rule, permission ask, or redundant check that created
+   the constraint.
+2. **Reduce** its demand when it must stay: narrow the scope, batch calls,
+   cache, or lower the frequency.
+3. **Automate** it only when removal and reduction both fail.
+
+A recurring bottleneck takes a durable surface: a rule, check, permission, or
+workflow that prevents it next time. A session-only bottleneck may take a
+one-off action.
+
+The elimination is one of the actions in Step 4. It counts inside the 1 to 3
+actions; it is not a second list.
+
+Name the activity, step, rule, permission, or tool. Never blame the agent.
+
 ## Step 4: Print Actions
 
-Print 1 to 3 actions. Each action has one owner and one next step.
+Print 1 to 3 actions. Each action has one owner and one next step. When a
+bottleneck prints, its elimination is one of these actions and does not add a
+fourth.
 
 ### Rules Folder Check
 
@@ -229,7 +299,8 @@ after the owner agrees.
 
 ## Output Shape
 
-Print the AAR sections, then the findings, then the actions.
+Print the AAR sections, then the findings, the blind-spot line, the bottleneck,
+and the actions.
 
 ```text
 ## Retro
@@ -254,6 +325,13 @@ Findings (3-5):
    Plausible causes: ...
 
 Blind spots: <the dimension numbers with no external evidence, or "none">
+
+### Bottleneck
+
+Constraint: <the activity with the largest elapsed-time share>
+Evidence: <one external item>
+Recurrence: <session-only | recurring (earlier log: path)>
+Elimination: <remove | reduce | automate> <what and why>
 
 Actions (1-3):
 1. Owner: ... - Next step: ...
