@@ -145,6 +145,39 @@ describe("kiro session store: the shared entry shape", () => {
 		assert.equal(facts.subAgents.length, 1);
 		assert.equal(facts.entries.some((entry) => entry.customType === "companion-agents:review"), false);
 	});
+
+	test("a reviewer run with no verdict still closes its start", () => {
+		const facts = mapPayloads([
+			{ type: "sub_agent_start", subSessionId: "s", subAgentName: "ca-reviewer", prompt: "" },
+			{ type: "sub_agent_complete", subSessionId: "s", subAgentName: "ca-reviewer", response: "no heading", status: "success" },
+		]);
+		assert.equal(facts.entries.filter((entry) => entry.customType === "companion-agents:review-start").length, 1);
+		assert.equal(facts.entries.filter((entry) => entry.customType === "companion-agents:review-end").length, 1);
+		assert.equal(facts.entries.some((entry) => entry.customType === "companion-agents:review"), false);
+	});
+
+	test("batched tool calls pair with their results in order", () => {
+		const facts = mapPayloads([
+			{ type: "tool_call", toolName: "read_file", args: { path: "a" } },
+			{ type: "tool_call", toolName: "execute_bash", args: { command: "x" } },
+			{ type: "tool_result", status: "completed", content: "a" },
+			{ type: "tool_result", status: "completed", content: "b" },
+		]);
+		const results = facts.entries.filter((entry) => entry.type === "message" && entry.message?.role === "toolResult");
+		assert.deepEqual(results.map((entry) => entry.message?.toolName), ["read", "bash"]);
+	});
+
+	test("out-of-order results pair by toolCallId, not arrival order", () => {
+		const facts = mapPayloads([
+			{ type: "tool_call", toolName: "execute_bash", toolCallId: "a", args: { command: "x" } },
+			{ type: "tool_call", toolName: "read_file", toolCallId: "b", args: { path: "p" } },
+			{ type: "tool_result", toolCallId: "b", status: "completed", content: "" },
+			{ type: "tool_result", toolCallId: "a", status: "completed", content: "" },
+		]);
+		const results = facts.entries.filter((entry) => entry.type === "message" && entry.message?.role === "toolResult");
+		assert.deepEqual(results.map((entry) => entry.message?.toolName), ["read", "bash"]);
+		assert.deepEqual(results.map((entry) => entry.message?.toolCallId), ["b", "a"]);
+	});
 });
 
 describe("kiro session store: the shared modules read the mapping", () => {
@@ -179,6 +212,32 @@ describe("kiro session store: the shared modules read the mapping", () => {
 			assert.match(text, /tool calls: 4/);
 			assert.match(text, /files changed: 1/);
 			assert.match(text, /independent reviews: 1 \(Approve\)/);
+		});
+	});
+
+	test("the store's event time reaches the elapsed block", () => {
+		withTemp((root) => {
+			const dir = path.join(root, "sessions", "abc123", sessionId);
+			fs.mkdirSync(dir, { recursive: true });
+			const lines = [
+				{ timestamp: "2026-11-20T00:00:00.000Z", payload: { type: "assistant", content: "on it" } },
+				{ timestamp: "2026-11-20T00:00:30.000Z", payload: { type: "tool_call", toolName: "execute_bash", args: { command: "npm test" } } },
+				{ timestamp: "2026-11-20T00:01:00.000Z", payload: { type: "tool_result", status: "completed", content: "ok" } },
+				{ timestamp: "2026-11-20T00:01:10.000Z", payload: { type: "sub_agent_start", subSessionId: "s", subAgentName: "ca-reviewer", prompt: "" } },
+				{
+					timestamp: "2026-11-20T00:02:40.000Z",
+					payload: { type: "sub_agent_complete", subSessionId: "s", subAgentName: "ca-reviewer", response: "## Verdict\nApprove - fine.", status: "success" },
+				},
+			];
+			fs.writeFileSync(path.join(dir, "messages.jsonl"), `${lines.map((line) => JSON.stringify(line)).join("\n")}\n`);
+			const session = readSession(root, sessionId);
+			assert.ok(session);
+			assert.equal(session.entries[0].timestamp, "2026-11-20T00:00:00.000Z");
+			const text = summarizeSession({ entries: session.entries, decisions: [] });
+			assert.match(text, /- elapsed: 2m 40s/);
+			assert.match(text, /  - reviewer: 1m 30s \(56%\)/);
+			assert.match(text, /  - model: 40s \(25%\)/);
+			assert.match(text, /  - tool bash: 30s \(19%\)/);
 		});
 	});
 });

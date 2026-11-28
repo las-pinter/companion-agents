@@ -28,9 +28,11 @@ export const MAX_DOCS = 20;
 export interface EntryLike {
 	type?: string;
 	summary?: string;
-	message?: { role?: string; content?: unknown };
+	message?: { role?: string; content?: unknown; toolName?: string; toolCallId?: string };
 	customType?: string;
 	data?: unknown;
+	/** The event time, when the adapter records one: ISO 8601 or Unix milliseconds. */
+	timestamp?: string | number;
 }
 
 export interface Manifest {

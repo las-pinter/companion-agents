@@ -10,9 +10,9 @@ node --experimental-strip-types --no-warnings {{COMPANION_AGENTS_KIRO_ROOT}}/pla
 ```
 
 It prints the retro instruction and the session facts: tool calls, changed
-files, denials and asks from the permission decisions log, independent
-reviews, compactions, hook calls, credits, context usage, the session log
-path, and the model. It writes nothing.
+files, the elapsed-time block, denials and asks from the permission decisions
+log, independent reviews, compactions, hook calls, credits, context usage, the
+session log path, and the model. It writes nothing.
 
 ## Which parts of the skill apply
 
@@ -24,6 +24,8 @@ Use the shared retrospective below, with these Kiro rules:
   (`<kiro home>/companion-agents/state/decisions.ndjson`). The facts line is
   the evidence. Do not claim a permission audit log beyond it.
 - Cost is reported in credits, not money. Report the credits line.
+- The bottleneck reads the elapsed-time block. A tool with no timestamp is
+  absent from it; say so rather than guessing.
 - Compactions come from the adapter's metrics file. The facts line counts
   them.
 - The review dimension reads the recorded reviewer runs and the stored
@@ -33,6 +35,6 @@ Use the shared retrospective below, with these Kiro rules:
 
 ## Output
 
-Print the AAR, the findings (3 to 5), the blind-spot line, and the actions in
-the shared skill's **Output Shape**. A finding still needs one external
-evidence item and one update surface.
+Print the AAR, the findings (3 to 5), the blind-spot line, the bottleneck, and
+the actions in the shared skill's **Output Shape**. A finding still needs one
+external evidence item and one update surface.
