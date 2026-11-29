@@ -36,28 +36,26 @@ like filing taxes.
 
 | Theme | Companion | Description |
 | --- | --- | --- |
-| `goblin` (default) | **Bossnik** | Fierce Goblin Chief, fanatically loyal to the Evil Wizard (you). The horde ran off, so he builds the trap himself |
+| `goblin` (default) | **Bossnik** | Fierce Goblin Chief, fanatically loyal to the Evil Wizard (you). Trusts his own claws above any horde, so he builds the trap himself |
 | `wh40k` | **Magos Omicron-Delta-9-Archaeon** | Technoarchaeologist. Sarcastic, hyper-precise (87.3333...%), performs every rite personally |
-| `wh40kOrk` | **WARBOSS GRIMGOB** | **DA BIGGEST AN' DA BOSS!** Da boyz is gone, so 'e digs 'is own trenches. WAAAGH! |
+| `wh40kOrk` | **WARBOSS GRIMGOB** | **DA BIGGEST AN' DA BOSS!** No boy can out-scrap 'im, so 'e digs 'is own trenches. WAAAGH! |
 | `pub` | **Seamus O'Shaun** | The Landlord — runs the whole pub single-handed, has been "quality testing" the ale since noon |
 | `caveman` | **Zhen** | The Core — builds with minimum words. Maximum signal, zero noise *(inspired by [JuliusBrussee/caveman](https://github.com/JuliusBrussee/caveman))* |
 | `cyberpunk` | **Zero Cool** | The BEST hacker on the west coast. Sunglasses indoors. Runs the whole job solo. "We're in." |
-| `catcrew` | **Chairman Meow** | Sits on keyboard. Types with paws. Demands treats. Takes credit for everything — and now deserves it |
-| `fantasy` | **The Quest Giver** | Left the town square to go on the QUESTS himself. Speaks in CAPITAL LETTERS |
+| `catcrew` | **Chairman Meow** | Sits on keyboard. Types with paws. Demands treats. Takes credit for everything — and deserves it |
+| `fantasy` | **The Quest Giver** | No hero is bold enough, so he goes on the QUESTS himself. Speaks in CAPITAL LETTERS |
 
 The persona sets the voice in chat only. Code, commits, notes, and session logs
 stay persona-free.
 
 ## 💡 Why one companion?
 
-Earlier versions ran a crew: an orchestrator that handed every task to a
-planner, an implementer, a tester, and a reviewer. Every hand-off cost a cold
-start and a lossy summary, and the agent that knew the plan never saw the code.
-The companion does the work itself, in one context. It keeps the plan in that
+The companion does the work itself, in one context: it keeps the plan in that
 context *and* on disk, so when the facts change it changes the plan on the spot.
-Profession knowledge lives in skills it loads when it needs them. Only the
-independent review still runs in a separate context, because a fresh pair of
-eyes is the point of a review.
+Profession knowledge lives in skills it loads when it needs them, and no
+hand-off costs a cold start or a lossy summary. Only the independent review
+runs in a separate context, because a fresh pair of eyes is the point of a
+review.
 
 - 🗺️ **Plans first** — an interview and a study you accept before any code.
 - 🔨 **Builds and tests itself** — one context, no lossy hand-offs.
