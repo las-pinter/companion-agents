@@ -19,7 +19,8 @@
  *   9. the companion profession lists exactly the skills the model may start:
  *      every other skill is slash-only (`disable-model-invocation: true`);
  *  10. a skill names the argument placeholder at most once: Claude Code and
- *      Kiro CLI replace every occurrence, so a second mention reads as blank.
+ *      Kiro CLI replace every occurrence, so a second mention reads as blank;
+ *  11. a skill reference names only the categories the skill still has.
  *
  * It does not check doctrine prose.
  */
@@ -235,4 +236,31 @@ describe("condition 10: a skill names the argument placeholder at most once", ()
 			assert.ok(count <= 1, `${folder}/SKILL.md names $ARGUMENTS ${count} times`);
 		});
 	}
+});
+
+/** The category names in a skill's Step 2 table, lowercased. */
+function stepCategories(skill: string): string[] {
+	const section = sectionAfterHeading(skill, /^##\s+Step 2:/m);
+	return [...section.matchAll(/^\|\s*\d+\s*\|\s*([^|]+?)\s*\|/gm)].map((match) => match[1].trim().toLowerCase());
+}
+
+describe("condition 11: a skill reference names only the categories the skill still has", () => {
+	test("every bold category in a reference is a Step 2 category", () => {
+		const bad: string[] = [];
+		for (const folder of skillFolders()) {
+			const skill = readText(path.join(skillsRoot, folder, "SKILL.md"));
+			const references = path.join(skillsRoot, folder, "references");
+			if (!fs.existsSync(references)) continue;
+			const categories = stepCategories(skill);
+			if (categories.length === 0) continue;
+			for (const file of fs.readdirSync(references).filter((name) => name.endsWith(".md"))) {
+				const text = readText(path.join(references, file));
+				for (const match of text.matchAll(/\*\*([^*]+)\*\*\s+category/gi)) {
+					const name = match[1].trim().toLowerCase();
+					if (!categories.includes(name)) bad.push(`${folder}/references/${file}: names unknown category ${match[1]}`);
+				}
+			}
+		}
+		assert.deepEqual(bad, []);
+	});
 });

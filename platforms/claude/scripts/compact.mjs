@@ -23,9 +23,9 @@
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lastDistinct, MAX_SKILLS, reloadContext as sharedReloadContext, reloadFiles, summaryInstructions, toolCalls } from "../../shared/compaction/manifest.ts";
+import { lastDistinct, MAX_SKILLS, READ_SKILLS_STEP, reloadContext as sharedReloadContext, reloadFiles, summaryInstructions, toolCalls } from "../../shared/compaction/manifest.ts";
 import { safeId } from "../../shared/notes/session-log.ts";
 import { projectDir } from "./notes-paths.mjs";
 import { hookStartDir, readTranscript, toEntries } from "./transcript.ts";
@@ -33,8 +33,8 @@ import { hookStartDir, readTranscript, toEntries } from "./transcript.ts";
 export { readTranscript, summaryInstructions };
 
 const AGENT_TYPE = "companion-agents:companion";
-/** Claude Code reloads a skill through the Skill tool, not by reading its file. */
-const SKILL_STEP = "2. Re-invoke these skills with the Skill tool (an unchanged skill costs only a short note):";
+/** The skills root for the installed plugin. */
+export const SKILLS_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../content/skills");
 
 /** The state folder for compaction files. */
 export function stateDir(env = process.env) {
@@ -62,7 +62,13 @@ function skillNames(entries) {
 	for (const entry of entries) {
 		if (entry.type === "assistant" && !entry.isSidechain && Array.isArray(entry.message?.content)) {
 			for (const block of entry.message.content) {
-				if (block?.type === "tool_use" && block.name === "Skill" && typeof block.input?.skill === "string") names.push(block.input.skill);
+				const skill = block?.input?.skill;
+				// Only this plugin's skills have a file under content/skills; a
+				// foreign Skill call is not a reload target, and re-invoking it
+				// would start work.
+				if (block?.type === "tool_use" && block.name === "Skill" && typeof skill === "string" && skill.startsWith("companion-agents:")) {
+					names.push(skill);
+				}
 			}
 		}
 		for (const match of entryText(entry).matchAll(/<command-name>\/companion-agents:([a-z0-9-]+)<\/command-name>/g)) {
@@ -87,7 +93,8 @@ export function buildManifest(entries, notesDir, sessionId = "") {
 
 /** The SessionStart (compact) context: what to reload, in order. */
 export function reloadContext(manifest) {
-	return sharedReloadContext({ taskNotes: manifest.taskNotes, skills: manifest.skills, docs: manifest.docs }, SKILL_STEP);
+	const skills = manifest.skills.map((name) => join(SKILLS_ROOT, name.replace(/^companion-agents:/, ""), "SKILL.md"));
+	return sharedReloadContext({ taskNotes: manifest.taskNotes, skills, docs: manifest.docs }, READ_SKILLS_STEP);
 }
 
 /** The latest compact_boundary metadata in a transcript, or {}. */

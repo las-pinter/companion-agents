@@ -162,7 +162,7 @@ export function summaryInstructions(manifest: Pick<Manifest, "taskNotes">): stri
 	return lines.join("\n");
 }
 
-/** Pi's skill step: a skill is reloaded by reading its file. */
+/** The skill step: a skill is reloaded by reading its file. */
 export const READ_SKILLS_STEP = "2. Re-read these skills (their `SKILL.md`):";
 
 /**
