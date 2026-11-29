@@ -20,21 +20,21 @@ Use the shared retrospective below, with these Kiro rules:
 
 - Use the printed facts as the evidence. The **Session Facts** table in the
   shared skill is Claude Code's; it does not apply here.
-- The permissions dimension reads the decisions log
+- The **Automated checks** category reads the decisions log
   (`<kiro home>/companion-agents/state/decisions.ndjson`). The facts line is
   the evidence. Do not claim a permission audit log beyond it.
 - Cost is reported in credits, not money. Report the credits line.
-- The bottleneck reads the elapsed-time block. A tool with no timestamp is
-  absent from it; say so rather than guessing.
+- The elapsed-time block is evidence for Tool economy. A tool with no timestamp
+  is absent from it; say so rather than guessing.
 - Compactions come from the adapter's metrics file. The facts line counts
   them.
-- The review dimension reads the recorded reviewer runs and the stored
-  verdicts. A review that was never recorded is not evidence.
+- Review verdicts inform the **Coding standards** category, or the session
+  facts review line. A review that was never recorded is not evidence.
 - Write nothing durable: no report file, no session log, no notes, no
   permission rule, no commit.
 
 ## Output
 
-Print the AAR, the findings (3 to 5), the blind-spot line, the bottleneck, and
-the actions in the shared skill's **Output Shape**. A finding still needs one
-external evidence item and one update surface.
+Print the AAR, the environment findings (3 to 5), the blind-spot line, and the
+actions in the shared skill's **Output Shape**. A finding still needs one
+external evidence item, one environment category, and one update surface.

@@ -17,6 +17,7 @@ import {
 	buildManifest,
 	lastBoundary,
 	reloadContext,
+	SKILLS_ROOT,
 	summaryInstructions,
 } from "../platforms/claude/scripts/compact.mjs";
 import { notesListsSession, pinnedDocs, studyPath } from "../platforms/shared/notes/notes.ts";
@@ -83,10 +84,10 @@ describe("compact: manifest scan", () => {
 	test("skills come in last-use order, without duplicates and without sidechain calls", () => {
 		withEnv(({ notes }) => {
 			const manifest = buildManifest(
-				[use("Skill", { skill: "a" }), use("Skill", { skill: "b" }), use("Skill", { skill: "a" }), use("Skill", { skill: "x" }, true)],
+				[use("Skill", { skill: "companion-agents:a" }), use("Skill", { skill: "companion-agents:b" }), use("Skill", { skill: "companion-agents:a" }), use("Skill", { skill: "companion-agents:x" }, true)],
 				notes,
 			);
-			assert.deepEqual(manifest.skills, ["b", "a"]);
+			assert.deepEqual(manifest.skills, ["companion-agents:b", "companion-agents:a"]);
 		});
 	});
 
@@ -134,6 +135,16 @@ describe("compact: manifest scan", () => {
 			};
 			const manifest = buildManifest([typed, use("Skill", { skill: "companion-agents:study" })], notes);
 			assert.deepEqual(manifest.skills, ["companion-agents:retro", "companion-agents:study"]);
+		});
+	});
+
+	test("a foreign Skill call is not a plugin skill", () => {
+		withEnv(({ notes }) => {
+			const manifest = buildManifest(
+				[use("Skill", { skill: "other:skill" }), use("Skill", { skill: "companion-agents:study" })],
+				notes,
+			);
+			assert.deepEqual(manifest.skills, ["companion-agents:study"]);
 		});
 	});
 
@@ -195,10 +206,15 @@ describe("compact: texts", () => {
 
 	test("the reload context lists the notes, the skills, and the docs, under the hook cap", () => {
 		const text = reloadContext(manifest);
-		for (const item of [manifest.taskNotes, ...manifest.skills, ...manifest.docs]) assert.ok(text.includes(item), item);
+		for (const item of [manifest.taskNotes, ...manifest.docs]) assert.ok(text.includes(item), item);
 		// A reloaded skill is instructions, not work: `review` must not start
 		// a review just because a compaction happened.
+		assert.match(text, /^2\. Re-read these skills \(their `SKILL\.md`\):/m);
+		assert.doesNotMatch(text, /Re-invoke these skills/);
 		assert.match(text, /Reloading a skill loads its instructions/);
+		const skillFile = path.join(SKILLS_ROOT, "study", "SKILL.md");
+		assert.ok(text.includes(skillFile), skillFile);
+		assert.ok(fs.existsSync(skillFile), skillFile);
 		const big = { taskNotes: "/n/s.md", skills: Array(12).fill("companion-agents:some-long-skill-name"), docs: Array(20).fill(`/${"d".repeat(200)}.md`), scan };
 		assert.ok(reloadContext(big).length < 10_000);
 	});
@@ -261,7 +277,7 @@ describe("compact: hook processes", () => {
 			assert.equal(reload.status, 0, reload.stderr);
 			const context = JSON.parse(reload.stdout).hookSpecificOutput.additionalContext as string;
 			assert.ok(context.includes(notesFile));
-			assert.ok(context.includes("companion-agents:study"));
+			assert.ok(context.includes(path.join(SKILLS_ROOT, "study", "SKILL.md")));
 		});
 	});
 
