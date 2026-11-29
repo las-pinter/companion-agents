@@ -28,10 +28,8 @@ sends them with the path of this skill. On Kiro CLI, `/retro` loads this skill. 
 `/companion-agents:retro` starts the same work.
 
 The retro suggests changes to the coding agent's **environment**, not the code.
-The categories are navigation pointers, automated checks, coding standards,
-`AGENTS.md`, tool economy, no-ops, and information access. A mechanical
-mistake becomes a check; a judgement call becomes a standard; a large steering
-file becomes navigation pointers.
+The categories are navigation, automated checks, coding standards, `AGENTS.md`,
+tool economy, no-ops, and information access.
 
 The spine is the After Action Review (AAR). It has four parts:
 
@@ -130,7 +128,7 @@ only with external evidence.
 |---|----------|----------|
 | 1 | Navigation | Which file, skill, doc, or prior art was hard to find? Did the right skill load, or should one have? Would a navigation pointer have helped? |
 | 2 | Automated checks | Which check could have caught the error? Read the repo's own lint, typecheck, test, CI, and pre-commit checks first. A check that exists but is unwired or broken is the finding; a repo with no guardrail is itself a finding. The permission gate is a guardrail too: a denial or a stalled ask the rule caused is evidence here. |
-| 3 | Coding standards | Did the reviewer miss a rule? Is the violation mechanical (a fixed syntactic pattern, a banned API, an import shape, a file location) or a judgement call? A mechanical one gets a deterministic check; a judgement call gets a standard. Should a standard be added, clarified, or retired? |
+| 3 | Coding standards | Did the reviewer miss a rule? Is the violation mechanical or a judgement call? Should a standard be added, clarified, or retired? Route it with **Routing a Lesson**. |
 | 4 | AGENTS.md | Is the steering file carrying prose that belongs in a check or a standard? Is it too large? Are any instructions no-ops? |
 | 5 | Tool economy | Which tool call was expensive, repeated, or token-inefficient? Does the elapsed-time block name a dominant activity? Remove, reduce, or automate it. |
 | 6 | No-ops | Which steering instruction, skill, or rule loaded and changed nothing? Trim or retire it. |
@@ -171,21 +169,28 @@ spot.
 ### Duration Data
 
 The elapsed-time block is evidence for Tool economy, not a section of its own.
-Print it under "What actually happened" when it exists. The largest aggregate
-total is the bottleneck candidate; a single large gap is not the basis.
+Print it under "What actually happened" when it exists.
 
-On Claude Code, compute the block once from the transcript timestamps:
+On Claude Code, compute the block once from the transcript timestamps. Claude
+Code writes several streaming lines for one assistant message; dedupe by
+`message.id` and use the last timestamp per message, or the gaps double-count.
 
 - `model`: the gap ending at an assistant message.
 - `tool <name>`: the gap ending at that tool's result.
-- `reviewer`: the span from the start of the review to its verdict. On Pi and
-  Kiro the start is the review-start marker and the end is the review entry.
-  On Claude Code the start is the assistant message that launches the review
-  (or the first timestamp in the reviewer subagent transcript) and the end is
-  the reviewer's completion. Do not count that span again as `tool Task` or
-  `model`.
-- `unattributed`: every other gap, including user think time, a stalled ask,
-  and a compaction pause.
+- `reviewer`: the span from the start marker to the end marker. On Pi and Kiro
+  the start is the review-start marker and the end is the review entry or
+  review-end marker. On Claude Code use the assistant message that launches the
+  review; when it has no timestamp, use the first timestamp in the reviewer
+  subagent transcript. The end is the reviewer's completion. A run with no
+  verdict still counts as reviewer time. Do not count the span again as
+  `tool Task` or `model`.
+- `unattributed`: every other gap, including user think time, a stalled ask, a
+  compaction pause, and a non-reviewer subagent span that no tool result
+  covers.
+
+A non-reviewer subagent's wall time lands in `unattributed` unless a tool result
+covers it. Say the wall time is `unattributed` when a delegated run matters; do
+not claim it is model time.
 
 Print `- elapsed: <total>` and the five largest activities, largest first,
 with their share; fold the rest into `  - other: <total> (<share>)`. Use the
@@ -194,9 +199,15 @@ the session facts carry the block; use it as printed. A tool with no timestamp
 is absent; say so rather than guessing.
 
 When the block has fewer than two timestamps, print no block and report Tool
-economy as a blind spot. When the dominant activity is `unattributed`, it is
-owner wait or a stalled ask, not an environment finding; state that and do not
-blame the owner.
+economy as a blind spot.
+
+The bottleneck candidate is the largest aggregate activity that is
+agent-controlled. `unattributed`, the platform's ask tool (`AskUserQuestion` on
+Claude Code, `ask_user_question` on Pi), and any other tool whose wait is the
+owner's answer are not agent-controlled; state that and do not blame the owner.
+When those dominate, use the largest agent-controlled activity. If none remains,
+report Tool economy as a blind spot rather than inventing a bottleneck. A
+single large gap is not the basis.
 
 A bottleneck is named inside the Tool economy finding when the evidence makes
 it one of the 3 to 5 findings. It does not get a separate block or a separate
@@ -215,6 +226,7 @@ Each finding has exactly these parts, in this order:
 
 - An observation.
 - ONE external evidence item.
+- An optional recurrence: one earlier session log path with the same pattern.
 - One Starfish lens: **Less of** or **More of**.
 - An impact: high, normal, or low.
 - One environment category.
@@ -226,9 +238,10 @@ low is optional polish.
 
 ### Evidence Anchor
 
-Every finding cites one external evidence item. Use a git diff, a test result,
-a permission denial, or a session cost record. A session log or a
-transcript count is also evidence.
+Every finding cites one external evidence item for the fresh instance. Use a
+git diff, a test result, a permission denial, or a session cost record. A
+session log or a transcript count is also evidence. A recurrence line may name
+one earlier session log; it does not replace the fresh anchor.
 
 Never anchor a finding to the agent's own self-grade. A self-grade is not
 evidence.
@@ -248,6 +261,12 @@ Start labels.
 Use exactly one of the seven categories from Step 2. A finding that does not
 route to one of them is not an environment finding: drop it or reframe it. Name
 the category explicitly, for example `Environment: navigation`.
+
+Route by the fix, not by the symptom. When a steering instruction changed
+nothing and a test only asserts its stored string, that is two findings: the
+instruction is No-ops, and the test is Automated checks because it cannot fail
+for the behavior. A missing, unwired, or false check is Automated checks, even
+when the session only saw a prose rule.
 
 ### Update Surface
 
@@ -284,7 +303,9 @@ print `none`. This line is the blind-spot report.
 
 ## Step 4: Print Actions
 
-Print 1 to 3 actions. Each action has one owner and one next step.
+Print 1 to 3 actions. Each action has one owner and one next step. The actions
+are the vital few, not one per finding. A finding may print without an action
+when the cap is full; the action list names the ones worth doing now.
 
 A Tool economy finding that names a bottleneck includes its elimination as one
 of these actions; it does not add a fourth. The elimination takes the highest
@@ -296,9 +317,10 @@ rung that fits:
    cache, or lower the frequency.
 3. **Automate** it only when removal and reduction both fail.
 
-When the evidence suggests the same activity recurred in the session logs
-named in Review Scope, say so. A recurring bottleneck takes a durable surface:
-a rule, check, permission, or workflow that prevents it next time. A
+When the same activity recurs in the session logs named in Review Scope, the
+finding prints `Recurrence: <earlier log path>`; the evidence anchor still
+cites the fresh instance. A recurring bottleneck takes a durable surface: a
+rule, check, permission, or workflow that prevents it next time. A
 session-only bottleneck may take a one-off action.
 
 Name the activity, step, rule, permission, or tool. Never blame the agent.
@@ -343,6 +365,7 @@ the actions.
 Environment findings (3-5):
 1. Observation ...
    Evidence: <one external item>
+   Recurrence: <earlier log path, or omit this line>
    Lens: More of ...
    Impact: <high, normal, or low>
    Environment: <navigation | automated checks | coding standards | AGENTS.md | tool economy | no-ops | information access>
