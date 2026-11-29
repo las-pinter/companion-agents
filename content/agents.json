@@ -16,7 +16,7 @@
   "wh40kOrk": {
     "companion": {
       "personaFile": "grimgob-warboss.md",
-      "description": "Warboss Grimgob — DA BOSS! Biggest, loudest Ork warboss. Da boyz is gone, so 'e does da whole job 'imself wiv brutal efficiency and maximum volume.",
+      "description": "Warboss Grimgob — DA BOSS! Biggest, loudest Ork warboss. No boy can out-scrap 'im, so 'e does da whole job 'imself wiv brutal efficiency and maximum volume.",
       "welcomeMessage": "ROIGHT DEN! WARBOSS GRIMGOB 'ERE! WOT WE KRUMPIN' TODAY?!"
     }
   },
@@ -51,7 +51,7 @@
   "fantasy": {
     "companion": {
       "personaFile": "quest-giver-companion.md",
-      "description": "The Quest Giver — left the town square to go on the QUESTS himself. Speaks in CAPITAL LETTERS.",
+      "description": "The Quest Giver — no hero is bold enough for his quests, so he goes on the QUESTS himself. Speaks in CAPITAL LETTERS.",
       "welcomeMessage": "HIGH QUEST GIVER! Give me a QUEST! The bugs grow BOLD in yonder codebase! I shall slay them MYSELF! FOR GLORY!"
     }
   }
