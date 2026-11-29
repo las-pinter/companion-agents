@@ -210,7 +210,7 @@ export function summarizeSession(input: FactsInput): string {
 
 /** The instruction the retro run gets on top of the facts. */
 export const RETRO_INSTRUCTION = [
-	"Run a blameless retro on this session, print only: what was supposed to happen, what happened, what was right and wrong, the one bottleneck and its elimination, and the actions worth taking.",
+	"Run a blameless retro on this session, print only: what was supposed to happen, what happened, what was right and wrong, the environment findings from the seven categories, and the actions worth taking.",
 	"Use the facts below as evidence. Write nothing durable: no session log, no notes, no commit.",
 ].join("\n");
 

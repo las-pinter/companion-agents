@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Print-only blameless retrospective of the current companion session - the AAR spine, a 16-dimension sweep, and routed actions. Run it with /companion-agents:retro.
+description: Print-only blameless retrospective of the current companion session - the AAR spine, seven environment categories, and routed actions. Run it with /companion-agents:retro.
 disable-model-invocation: true
 ---
 
@@ -27,12 +27,21 @@ elapsed-time block, compactions, reviews, and every permission decision) and
 sends them with the path of this skill. On Kiro CLI, `/retro` loads this skill. On Claude Code,
 `/companion-agents:retro` starts the same work.
 
+The retro suggests changes to the coding agent's **environment**, not the code.
+The categories are navigation pointers, automated checks, coding standards,
+`AGENTS.md`, tool economy, no-ops, and information access. A mechanical
+mistake becomes a check; a judgement call becomes a standard; a large steering
+file becomes navigation pointers.
+
 The spine is the After Action Review (AAR). It has four parts:
 
 1. What was supposed to happen.
 2. What actually happened.
 3. What was right and what was wrong.
 4. What to do differently next time.
+
+The AAR owns the session story: the goal, the outcome, the plan against the
+work, and the report. The seven categories own the environment changes.
 
 The framing is blameless. Name the system, not the agent. A cause is a
 condition to change, not a person to blame.
@@ -53,7 +62,7 @@ subagent.
 | Permission rules | The `permissions` block of `~/.claude/settings.json`, `.claude/settings.json`, and `.claude/settings.local.json`, and the companion-agents PreToolUse hook (`platforms/claude/scripts/doctrine.ts` in the plugin folder). |
 | Permission audit log | None. The hook writes `doctrine.log` in the plugin data folder only when `COMPANION_AGENTS_DEBUG` is set. Use it as evidence only if it exists. |
 | Cost source | The `message.usage` fields: `input_tokens`, `output_tokens`, `cache_creation_input_tokens`, and `cache_read_input_tokens`, in the session and subagent transcripts. They give token counts, not money. Report the totals. |
-| Duration source | The elapsed-time block: `model`, each `tool <name>`, `reviewer`, and `unattributed`, with each share of the session. On Pi and Kiro it is already in the session facts; on Claude Code compute it from the transcript timestamps. |
+| Duration source | The elapsed-time block: `model`, each `tool <name>`, `reviewer`, and `unattributed`, with each share of the session. On Pi and Kiro it is already in the session facts; on Claude Code compute it from the transcript timestamps. It is evidence for tool economy, not a section of its own. |
 
 ## Review Scope
 
@@ -64,6 +73,8 @@ Review these sources only:
 - The project session logs of the three most recent days.
 - The project `summary.md`.
 - The project `rules/` folder.
+- The repository's own environment: its check command, CI, hooks, steering
+  files, standards, and the skills the session loaded.
 
 Do not scan earlier sessions. For a repeated-mistake check, use the session logs
 entries named above and the git history in reach.
@@ -94,38 +105,51 @@ Collect evidence from these sources:
 | Git history | Repo working tree | `git log`, `git diff`, `git status` |
 | Permission rules | See Session Facts | Current allow, ask, and deny rules |
 | Tool histogram | Session transcript | Tool calls by name, denials by reason, review runs |
+| Environment sources | Repo root and notes | The repo's lint, typecheck, and test command; its CI workflow and pre-commit hook; `AGENTS.md` or `CLAUDE.md`; `CODING_STANDARDS.md` when present; the skills the session loaded |
 
-The session start text names the project notes folder. The permissions,
-tooling, and plan dimensions use those counts.
+Read the environment before judging it. Read the repo's own check command
+first: its `package.json` or build-tool `lint`/`typecheck`/`test` scripts, its
+CI workflow, and its pre-commit hook. A check that already exists but sits
+unwired or silently broken is the finding, not a reason to invent a new one.
+
+The session start text names the project notes folder. The seven categories use
+the facts above.
 
 The repeated-mistake check reads the session logs files named in Review Scope.
 
 For a large transcript file, read only the fields you need. Do not load the
 whole file into context.
 
-## Step 2: Sweep the 16 Dimensions
+## Step 2: Sweep the Seven Environment Categories
 
-Sweep every dimension below. Ask the listed question for each one. Keep the
-sweep internal. Print only a dimension with evidence.
+The AAR says what happened. These seven categories decide what to change in the
+environment. Sweep every category. Keep the sweep internal. Print a category
+only with external evidence.
 
-| # | Dimension | Question |
-|---|-----------|----------|
-| 1 | Outcome and goals | Did the session reach the stated goal, and what was left undone? |
-| 2 | Permissions and security | Which actions were denied or needed approval, and which rule caused it? |
-| 3 | Tooling and workflow | Which tool calls repeated, failed, or used a workaround? |
-| 4 | Prompt and steering quality | Which user instruction was ambiguous or caused a wrong turn? |
-| 5 | Context management | What context was missing, stale, or too large? |
-| 6 | Cost and latency | What did the session cost, and which turn or review run dominated? |
-| 7 | Error handling and recovery | Which error was handled well, and which recovery was slow? |
-| 8 | Testing and verification | Was the change verified by an external signal, or only by the agent? |
-| 9 | Communication and reporting | Was the final report clear, complete, and free of false claims? |
-| 10 | Plans and estimates | Did the plan match the work, and where did it diverge? |
-| 11 | Knowledge and skill gaps | What did the agent not know that it needed? |
-| 12 | Repeated mistakes | Which mistake appeared before in session logs or git history? |
-| 13 | Update-surface routing | For each lesson, which surface should change? |
-| 14 | Plan upkeep | Did the task notes or the study change before the work changed, or after? |
-| 15 | Compaction and recovery | Did a compaction lose something the reload did not bring back? |
-| 16 | Bottleneck | Which activity held the largest share of elapsed time, and what would removing it buy? |
+| # | Category | Question |
+|---|----------|----------|
+| 1 | Navigation | Which file, skill, doc, or prior art was hard to find? Did the right skill load, or should one have? Would a navigation pointer have helped? |
+| 2 | Automated checks | Which check could have caught the error? Read the repo's own lint, typecheck, test, CI, and pre-commit checks first. A check that exists but is unwired or broken is the finding; a repo with no guardrail is itself a finding. The permission gate is a guardrail too: a denial or a stalled ask the rule caused is evidence here. |
+| 3 | Coding standards | Did the reviewer miss a rule? Is the violation mechanical (a fixed syntactic pattern, a banned API, an import shape, a file location) or a judgement call? A mechanical one gets a deterministic check; a judgement call gets a standard. Should a standard be added, clarified, or retired? |
+| 4 | AGENTS.md | Is the steering file carrying prose that belongs in a check or a standard? Is it too large? Are any instructions no-ops? |
+| 5 | Tool economy | Which tool call was expensive, repeated, or token-inefficient? Does the elapsed-time block name a dominant activity? Remove, reduce, or automate it. |
+| 6 | No-ops | Which steering instruction, skill, or rule loaded and changed nothing? Trim or retire it. |
+| 7 | Information access | What information was missing? A tee'd log, a read-only service, a better error message, or a pointer. Did a compaction lose something the reload did not bring back? |
+
+### Loaded Skills
+
+Which skills loaded? Which should have loaded but did not? Which loaded and
+changed nothing? A missing trigger is a Navigation problem: fix the skill
+description or add a pointer. A skill that changed nothing is a No-ops problem:
+trim it or retire its trigger.
+
+### Ideas and Approach
+
+Did the session miss existing prior art, an ADR, or a simpler approach? That is
+Navigation when a pointer to the doc would have found it, or Coding standards
+when the missed call is a judgement no check can express. An idea that was
+wrong for a reason no environment could catch is a design review, not a retro
+finding.
 
 ### Routing a Lesson
 
@@ -140,13 +164,15 @@ sweep internal. Print only a dimension with evidence.
 
 ### Cost Data
 
-Use the token totals from the Cost source in Session Facts. When the
-transcript cannot be read, skip dimension 6 and say so in the output.
+Use the token totals from the Cost source in Session Facts as tool-economy
+evidence. When the transcript cannot be read, report Tool economy as a blind
+spot.
 
 ### Duration Data
 
-The elapsed-time block groups time by activity. The largest aggregate total is
-the bottleneck candidate; a single large gap is not the basis.
+The elapsed-time block is evidence for Tool economy, not a section of its own.
+Print it under "What actually happened" when it exists. The largest aggregate
+total is the bottleneck candidate; a single large gap is not the basis.
 
 On Claude Code, compute the block once from the transcript timestamps:
 
@@ -163,18 +189,24 @@ On Claude Code, compute the block once from the transcript timestamps:
 
 Print `- elapsed: <total>` and the five largest activities, largest first,
 with their share; fold the rest into `  - other: <total> (<share>)`. Use the
-same duration shape as the facts: `45s`, `12m 40s`, `1h 2m`. When the
-transcript has fewer than two timestamps, print no block and treat dimension
-16 as a blind spot.
+same duration shape as the facts: `45s`, `12m 40s`, `1h 2m`. On Pi and Kiro,
+the session facts carry the block; use it as printed. A tool with no timestamp
+is absent; say so rather than guessing.
 
-On Pi and Kiro, the session facts carry the block; use it as printed.
+When the block has fewer than two timestamps, print no block and report Tool
+economy as a blind spot. When the dominant activity is `unattributed`, it is
+owner wait or a stalled ask, not an environment finding; state that and do not
+blame the owner.
+
+A bottleneck is named inside the Tool economy finding when the evidence makes
+it one of the 3 to 5 findings. It does not get a separate block or a separate
+action list.
 
 ## Step 3: Print Findings
 
-Print 3 to 5 findings, never more than 5. Print only a dimension with
-external evidence. Drop a dimension with no evidence. If fewer than 3
-dimensions have evidence, print the ones that do. Never invent a finding to
-reach 3.
+Print 3 to 5 findings, never more than 5. Print only a category with external
+evidence. Drop a category with no evidence. If fewer than 3 categories have
+evidence, print the ones that do. Never invent a finding to reach 3.
 
 A finding must still be open at session end. A finding whose fix landed in
 this session is not a finding.
@@ -185,6 +217,7 @@ Each finding has exactly these parts, in this order:
 - ONE external evidence item.
 - One Starfish lens: **Less of** or **More of**.
 - An impact: high, normal, or low.
+- One environment category.
 - One update surface.
 - The plausible causes.
 
@@ -210,6 +243,12 @@ cause. Do not claim one decisive cause or one decisive step.
 Use only the two lenses **Less of** and **More of**. Do not add Keep, Stop, or
 Start labels.
 
+### Environment Category
+
+Use exactly one of the seven categories from Step 2. A finding that does not
+route to one of them is not an environment finding: drop it or reframe it. Name
+the category explicitly, for example `Environment: navigation`.
+
 ### Update Surface
 
 Route each finding to one surface from this set:
@@ -229,37 +268,27 @@ route every lesson to a skill.
 
 ### Permissions Evidence Limit
 
-The permissions dimension uses transcript denials, the settings files, and the
-hook rules. State this limit when the dimension prints. Do not claim a
+The Automated checks category uses transcript denials, the settings files, and
+the hook rules. State this limit when the category prints. Do not claim a
 permission audit log.
 
-After the findings, print the dimension numbers that had no external evidence,
-or print `none`. This line is the blind-spot report.
+### Breadth
 
-## Step 3.5: Name the Bottleneck
+When a category outside Tool economy has external evidence, at least one
+finding comes from it. Do not let the bottleneck crowd out the environment. If
+only Tool economy has evidence, print it and report the other categories as
+blind spots; never invent a category.
 
-After the blind-spot line, print exactly one bottleneck.
+After the findings, print the categories that had no external evidence, or
+print `none`. This line is the blind-spot report.
 
-A bottleneck is the activity with the largest share of the elapsed-time block:
-`model`, a `tool <name>`, `reviewer`, or `unattributed`. Use the block; do not
-pick a single large gap instead.
+## Step 4: Print Actions
 
-Cite one external evidence item: the activity's elapsed line and share, a
-denial count, a review run, a compaction count, a token total, or an earlier
-session log path. A self-grade is not evidence.
+Print 1 to 3 actions. Each action has one owner and one next step.
 
-When the facts carry no timing evidence, replace the Bottleneck block with
-`Bottleneck: none - <reason>` and include 16 in the blind-spot line.
-
-### Recurrence
-
-Read the session logs named in Review Scope. When one earlier log shows the
-same activity as the constraint, label the bottleneck `recurring` and name that
-log. Otherwise label it `session-only`.
-
-### Elimination
-
-Propose one elimination, taking the highest rung that fits:
+A Tool economy finding that names a bottleneck includes its elimination as one
+of these actions; it does not add a fourth. The elimination takes the highest
+rung that fits:
 
 1. **Remove** the step, rule, permission ask, or redundant check that created
    the constraint.
@@ -267,20 +296,12 @@ Propose one elimination, taking the highest rung that fits:
    cache, or lower the frequency.
 3. **Automate** it only when removal and reduction both fail.
 
-A recurring bottleneck takes a durable surface: a rule, check, permission, or
-workflow that prevents it next time. A session-only bottleneck may take a
-one-off action.
-
-The elimination is one of the actions in Step 4. It counts inside the 1 to 3
-actions; it is not a second list.
+When the evidence suggests the same activity recurred in the session logs
+named in Review Scope, say so. A recurring bottleneck takes a durable surface:
+a rule, check, permission, or workflow that prevents it next time. A
+session-only bottleneck may take a one-off action.
 
 Name the activity, step, rule, permission, or tool. Never blame the agent.
-
-## Step 4: Print Actions
-
-Print 1 to 3 actions. Each action has one owner and one next step. When a
-bottleneck prints, its elimination is one of these actions and does not add a
-fourth.
 
 ### Rules Folder Check
 
@@ -299,8 +320,8 @@ after the owner agrees.
 
 ## Output Shape
 
-Print the AAR sections, then the findings, the blind-spot line, the bottleneck,
-and the actions.
+Print the AAR sections, then the environment findings, the blind-spot line, and
+the actions.
 
 ```text
 ## Retro
@@ -310,28 +331,25 @@ and the actions.
 
 ### What actually happened
 ...
+- elapsed: <total> (when the facts carry timestamps)
+  - <activity>: <duration> (<share>)
+  ...
 
 ### What was right and wrong
 ...
 
 ### What to do differently
 
-Findings (3-5):
+Environment findings (3-5):
 1. Observation ...
    Evidence: <one external item>
    Lens: More of ...
    Impact: <high, normal, or low>
+   Environment: <navigation | automated checks | coding standards | AGENTS.md | tool economy | no-ops | information access>
    Surface: <one surface>
    Plausible causes: ...
 
-Blind spots: <the dimension numbers with no external evidence, or "none">
-
-### Bottleneck
-
-Constraint: <the activity with the largest elapsed-time share>
-Evidence: <one external item>
-Recurrence: <session-only | recurring (earlier log: path)>
-Elimination: <remove | reduce | automate> <what and why>
+Blind spots: <the categories with no external evidence, or "none">
 
 Actions (1-3):
 1. Owner: ... - Next step: ...
