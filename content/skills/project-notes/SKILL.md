@@ -26,6 +26,7 @@ Every line must earn its place. The companion reads and writes them.
 │       ├── audit/<slug>.md            (one note per audit)
 │       ├── rules/<slug>.md            (one rule per file)
 │       ├── tasks/YYYY-MM-DD-<slug>.md  (task-notes skill)
+│       ├── tasks/YYYY-MM-DD-<slug>.history.md  (cold log archive; never read at startup)
 │       ├── session-logs/YYYY-MM-DD/<HHMM>-<session>.md  (wrap-up skill)
 │       ├── visuals/YYYY-MM-DD/<HHMM>-<slug>.<ext>  (visualize skill)
 │       └── studies/

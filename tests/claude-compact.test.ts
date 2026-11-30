@@ -281,6 +281,28 @@ describe("compact: hook processes", () => {
 		});
 	});
 
+	test("PostCompact folds the task log at its cap and keeps the compaction line", () => {
+		withEnv((env) => {
+			const notesFile = path.join(env.notes, "tasks", "2026-01-01-task.md");
+			const log = Array.from({ length: 30 }, (_, index) => [`- e${index}`, "  detail 1", "  detail 2", "  detail 3"].join("\n"));
+			write(notesFile, `# Task\n\n- **Status:** open\n\n## Log\n\n${log.join("\n")}\n`);
+			const transcript = path.join(env.tmp, "t.jsonl");
+			write(transcript, JSON.stringify(use("Write", { file_path: notesFile })));
+
+			const pre = run(env, "pre", { hook_event_name: "PreCompact", trigger: "auto", transcript_path: transcript });
+			assert.equal(pre.status, 0, pre.stderr);
+			const post = run(env, "post", { hook_event_name: "PostCompact", trigger: "auto", transcript_path: transcript, compact_summary: "S" });
+			assert.equal(post.status, 0, post.stderr);
+
+			const hot = fs.readFileSync(notesFile, "utf8");
+			assert.match(hot, /compaction \(auto\); reload:/);
+			assert.match(hot, /- Older entries: 18 folded to `2026-01-01-task\.history\.md`/);
+			assert.ok(!hot.includes("- e0\n"));
+			const archive = fs.readFileSync(path.join(env.notes, "tasks", "2026-01-01-task.history.md"), "utf8");
+			assert.ok(archive.includes("- e0\n"));
+		});
+	});
+
 	test("an unrecognized transcript shape still finds the notes and warns", () => {
 		withEnv((env) => {
 			const notesFile = path.join(env.notes, "tasks", "2026-01-01-task.md");

@@ -27,6 +27,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { lastDistinct, MAX_SKILLS, READ_SKILLS_STEP, reloadContext as sharedReloadContext, reloadFiles, summaryInstructions, toolCalls } from "../../shared/compaction/manifest.ts";
 import { safeId } from "../../shared/notes/session-log.ts";
+import { rotateTaskLogQuietly } from "../../shared/notes/task-log.ts";
 import { projectDir } from "./notes-paths.mjs";
 import { hookStartDir, readTranscript, toEntries } from "./transcript.ts";
 
@@ -163,6 +164,8 @@ function run(mode, input) {
 			`${JSON.stringify({ at: new Date().toISOString(), session: input.session_id, trigger: input.trigger, preTokens: meta.preTokens ?? null, postTokens: meta.postTokens ?? null, entries: manifest.scan?.entries ?? null, toolUses: manifest.scan?.toolUses ?? null, skills: manifest.skills.length, docs: manifest.docs.length })}\n`,
 		);
 		appendLog(manifest.taskNotes, `${stamp()} — compaction (${input.trigger}${tokens}); reload: ${manifest.skills.length} skills, ${manifest.docs.length} docs`);
+		// Append first, then fold: the new line is the newest entry and stays.
+		rotateTaskLogQuietly(manifest.taskNotes);
 		return;
 	}
 

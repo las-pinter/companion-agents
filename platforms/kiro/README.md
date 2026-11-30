@@ -129,7 +129,7 @@ session.
 | companion | `PermissionRequest` | `gate.ts permission`: allow a git command or a reviewed/trivial commit; return no decision otherwise, so Kiro shows its own prompt. A chain of git work and inert parts (a session cd, a read, a formatter, a pipe filter, a quoted commit heredoc) is allowed; a cd outside the session asks, and the commit review still runs inside a chain. |
 | companion | `Stop` | `review-record.ts`: scan the V3 store for a `sub_agent_complete` from `ca-reviewer` and store its verdict against the change key. |
 | companion | `PreCompact` | `compact.ts pre`: store the manifest and print guidance for the summarizer. |
-| companion | `PostCompact` | `compact.ts post`: store the summary and print the ordered reload list. |
+| companion | `PostCompact` | `compact.ts post`: store the summary, fold the task log at its cap, and print the ordered reload list. |
 | companion | `SessionEnd` | `session-log-end.ts hook`: detach the session-log writer when the session has no entry. |
 | reviewer | `PreToolUse` | `gate.ts pretool`: deny a shell write, history command, or publish command. Reads pass. |
 
@@ -188,8 +188,9 @@ The native permission rules never give the companion a blanket shell allow.
 `PreCompact` stores a manifest — the task notes, the skills the session
 used, and the documents to reload — and prints guidance for Kiro's summarizer.
 `PostCompact` appends the summary to
-`<state>/compact/<session>.summaries.md` and prints the ordered reload list,
-which Kiro adds to the conversation. The list ends with a `load_resource` line
+`<state>/compact/<session>.summaries.md`, folds the task log at its cap into
+`<name>.history.md`, and prints the ordered reload list, which Kiro adds to
+the conversation. The list ends with a `load_resource` line
 for a used skill and says not to re-read working source files.
 
 ## Session logs

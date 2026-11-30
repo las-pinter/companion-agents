@@ -20,6 +20,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { recentEntries } from "./session-log.ts";
 import { isInside, tasksDir } from "./folders.ts";
+import { isHistoryPath } from "./task-log.ts";
 
 /** The most recent session-log day folders read at session start. */
 export const SESSION_LOG_DAYS = 3;
@@ -69,9 +70,14 @@ export function notesListsSession(text: string, sessionId: string): boolean {
 	return sessionId !== "" && sessionsOf(text).includes(sessionId);
 }
 
+/** The task notes files, without the cold history archives beside them. */
+function taskNotesFiles(dir: string): string[] {
+	return notesFiles(dir).filter((path) => !isHistoryPath(path));
+}
+
 /** Task notes files whose Status line says open. */
 export function openTaskNotes(notesDir: string): string[] {
-	return notesFiles(tasksDir(notesDir)).filter((path) => /^- \*\*Status:\*\*\s*open\b/im.test(readFileSync(path, "utf8")));
+	return taskNotesFiles(tasksDir(notesDir)).filter((path) => /^- \*\*Status:\*\*\s*open\b/im.test(readFileSync(path, "utf8")));
 }
 
 /** One row of `studies/index.md`, in file order. */
@@ -133,13 +139,13 @@ function newestByMtime(paths: string[]): string {
 export function activeTaskNotes(notesDir: string, sessionId: string, written: string[]): string {
 	const dir = tasksDir(notesDir);
 	if (sessionId !== "") {
-		const matches = notesFiles(dir).filter((path) => notesListsSession(readFileSync(path, "utf8"), sessionId));
+		const matches = taskNotesFiles(dir).filter((path) => notesListsSession(readFileSync(path, "utf8"), sessionId));
 		const newest = newestByMtime(matches);
 		if (newest) return newest;
 	}
 	const lastWritten = [...written]
 		.reverse()
-		.find((path) => isInside(dir, path) && path.endsWith(".md") && existsSync(path));
+		.find((path) => isInside(dir, path) && path.endsWith(".md") && !isHistoryPath(path) && existsSync(path));
 	if (lastWritten) return lastWritten;
 	const open = openTaskNotes(notesDir);
 	return open.length === 1 ? open[0] : "";

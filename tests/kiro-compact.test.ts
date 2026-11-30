@@ -144,6 +144,22 @@ describe("kiro compaction: the summary and the reload", () => {
 		});
 	});
 
+	test("PostCompact folds the task log at its cap", () => {
+		withTemp((root) => {
+			const f = fixture(root);
+			const log = Array.from({ length: 30 }, (_, index) => [`- e${index}`, "  detail 1", "  detail 2", "  detail 3"].join("\n"));
+			fs.writeFileSync(f.taskNotes, `# Task\n\n- **Status:** open\n\n## Log\n\n${log.join("\n")}\n`);
+			prepareCompaction(f.kiro, f.cwd, f.home, sessionId, new Date("2026-11-20T10:00:00Z"));
+			finishCompaction(f.kiro, f.cwd, f.home, sessionId, { summary: "s" }, new Date("2026-11-20T10:01:00Z"));
+
+			const hot = fs.readFileSync(f.taskNotes, "utf8");
+			assert.match(hot, /- Older entries: 18 folded to `2026-11-20-task\.history\.md`/);
+			assert.ok(!hot.includes("- e0\n"));
+			const archive = fs.readFileSync(path.join(f.notes, "tasks", "2026-11-20-task.history.md"), "utf8");
+			assert.ok(archive.includes("- e0\n"));
+		});
+	});
+
 	test("a PostCompact without a saved manifest rebuilds it from the store", () => {
 		withTemp((root) => {
 			const f = fixture(root);

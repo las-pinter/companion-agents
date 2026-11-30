@@ -79,15 +79,30 @@ describe("notes folders: task notes live in tasks/ only", () => {
 		});
 	});
 
-	test("only a write under tasks/ counts as task notes the session wrote", () => {
+	test("only a write under tasks/ counts as task notes the session wrote, never the history archive", () => {
 		withNotes((notes) => {
 			const call = (file: string) => ({
 				type: "message",
 				message: { role: "assistant", content: [{ type: "toolCall", name: "write", arguments: { path: file } }] },
 			});
 			const fresh = path.join(notes, "tasks", "a.md");
+			const history = path.join(notes, "tasks", "a.history.md");
 			const old = path.join(notes, "sessions", "b.md");
-			assert.deepEqual(writtenTaskNotes([call(fresh), call(old), call(path.join(notes, "summary.md"))], notes), [fresh]);
+			assert.deepEqual(writtenTaskNotes([call(fresh), call(history), call(old), call(path.join(notes, "summary.md"))], notes), [fresh]);
+		});
+	});
+
+	test("the history archive is never the active or an open task notes file", () => {
+		withNotes((notes) => {
+			const first = path.join(notes, "tasks", "2026-11-24-first.md");
+			const second = path.join(notes, "tasks", "2026-11-24-second.md");
+			const history = path.join(notes, "tasks", "2026-11-24-first.history.md");
+			write(first, openTask("other"));
+			write(second, openTask("another"));
+			// The archive copies the fields a lookup keys on; it is still cold.
+			write(history, `# First — history\n\n- **Status:** open\n- **Sessions:** s1\n`);
+			assert.deepEqual(openTaskNotes(notes), [first, second]);
+			assert.equal(activeTaskNotes(notes, "s1", [history]), "");
 		});
 	});
 });
