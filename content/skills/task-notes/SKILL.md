@@ -27,7 +27,8 @@ sessions keeps one file. Several tasks in one session get one file each.
 
 `<project notes folder>/tasks/<YYYY-MM-DD>-<slug>.md`. The session start
 text names the project notes folder. Use the `date` command for the date and a
-plain kebab-case slug.
+plain kebab-case slug. When the log folds, its archive is
+`<YYYY-MM-DD>-<slug>.history.md` beside it.
 
 ## Format
 
@@ -77,6 +78,14 @@ plain kebab-case slug.
 - **Log** only what a later reader needs: a blocker, a rule change, a
   compaction line. Some adapters write the compaction line from a hook; when
   none appears after a compaction, write it yourself.
+- **Cap the Log.** The `## Log` section holds at most 100 non-blank lines.
+  When it passes, fold the oldest whole entries into `<slug>.history.md`
+  until 50 lines remain, and leave one pointer line:
+  `- Older entries: <n> folded to <archive> on <date>.` A bullet and its
+  indented continuation lines move together. The PostCompact hook folds on
+  Claude, Pi, and Kiro; when no compaction has run, fold before you append.
+  The history file is cold: never read it at startup, and never reload it
+  after a compaction.
 - Set `Status: done` when the task closes. An open file shows up at the next
   session start.
 - Keep the file under 200 lines. Move detail into the study or a project note.
