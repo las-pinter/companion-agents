@@ -35,6 +35,7 @@ import { hasMaterial, sources, type Payload } from "../../shared/notes/session-l
 import { buildManifest, reloadContext, summaryInstructions, type EntryLike } from "../../shared/compaction/manifest.ts";
 import { startupContext } from "../../shared/notes/notes.ts";
 import { projectDir, projectName } from "../../shared/notes/notes-paths.ts";
+import { rotateAfterCompaction } from "../scripts/compaction.ts";
 import {
 	BUILTIN_TOOLS,
 	sessionLogLine,
@@ -272,6 +273,7 @@ export default function companionAgents(pi: ExtensionAPI): void {
 		const manifest =
 			session.manifest ?? buildManifest(ctx.sessionManager.getEntries() as EntryLike[], session.env.notesDir, ctx.sessionManager.getSessionId());
 		session.manifest = null;
+		rotateAfterCompaction(manifest.taskNotes);
 		pi.appendEntry("companion-agents:compacted", {
 			at: new Date().toISOString(),
 			reason: event.reason,

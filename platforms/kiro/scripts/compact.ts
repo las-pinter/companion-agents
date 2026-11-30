@@ -29,6 +29,7 @@ import {
 	type Manifest,
 } from "../../shared/compaction/manifest.ts";
 import { projectDir } from "../../shared/notes/notes-paths.ts";
+import { rotateTaskLogQuietly } from "../../shared/notes/task-log.ts";
 import { readSession } from "./session-store.ts";
 import { kiroHome as resolveKiroHome, stateDir as stateDirOf } from "./paths.ts";
 import { option } from "../../shared/argv.ts";
@@ -128,6 +129,9 @@ export function finishCompaction(
 			contextUsage: input.contextUsage ?? null,
 		})}\n`,
 	);
+	// Keep the hot log bounded; a Kiro PostCompact adds no log line of its own.
+	// A fold failure is housekeeping noise, never a lost reload list.
+	rotateTaskLogQuietly(manifest.taskNotes);
 	return { reload: kiroReloadText(manifest) };
 }
 
