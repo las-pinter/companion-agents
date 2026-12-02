@@ -67,20 +67,19 @@ batch; apply it once, then run one re-review (the **review** skill again),
 unless the batch earns the diff-only confirm below.
 
 The change gets that one full re-review. A finding from it that is IMPORTANT or
-higher is fixed, and a logic change there earns one final re-review. Everything
-else from the re-review is optional polish: apply only the parts that change
-tests, comments, or names (the diff-only confirm), and defer any part that would
-change logic to a later session. Do not change logic after the re-review and
-review it again for SUGGESTION or NIT work. A full review round past these runs
-only after a failed test or a failed live probe. A design objection that no test
-covers goes to the owner for a decision.
+higher is fixed, and a batch that takes one earns one final re-review. Every
+other finding from the re-review is optional polish: apply the parts that stay
+close to what the finding asked, and defer a part that would redesign the change
+or touch a rule or skill file to a later session. A full review round past these
+runs only after a failed test or a failed live probe. A design objection that no
+test covers goes to the owner for a decision.
 
 A fix batch gets a diff-only confirm, not a re-review, when all of these are
 true:
 
 - Every finding in the batch is NIT or SUGGESTION.
-- The batch changes only tests, comments, or names. It changes no logic, no
-  config, and no rule text in a profession or skill file.
+- The batch fixes what the findings name. It does not redesign the change, add
+  a feature, change configuration, or change a rule or skill file.
 - For each test the batch changes, a new break-fail-restore result line exists
   (**code-implementation**, Phase 4). With no such line, the batch gets a
   re-review.
@@ -94,11 +93,11 @@ The companion reads its own batch diff once more and confirms.
 
 ## Verification Evidence
 
-The review runs the suite once in each review round, unless the reviewer's
-permissions do not allow it; then the suite goes under `Not verified`. A
-passing suite is its
-own evidence, and CI reruns the same suite. A red run is a failure to report
-or a flake to fix. A red run is never a reason to re-run until green.
+The review reads the author's gate result instead of re-running the full suite;
+CI reruns the same suite on the push. A red run is a failure to report or a
+flake to fix, and never a reason to re-run until green. The review may run one
+targeted test when a specific claim needs one, and lists anything it did not
+verify under `Not verified`.
 
 A permission fix or a configuration fix is not closed until one live command
 runs through the real engine. A test over a mirror or a copy of the engine
