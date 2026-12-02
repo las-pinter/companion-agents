@@ -73,6 +73,12 @@ Read it yourself from git, from the scope:
 - a ref such as `main`, `git diff <ref>...HEAD` plus any uncommitted changes;
 - a commit range or paths, exactly that.
 
+A change of a few hundred lines reviews best: about 100 to 400 changed lines.
+Review quality falls as a change grows, so a bigger change is itself a finding:
+say so, name the split, and still review what is there for design and the
+highest risks. A change that is mostly mechanical (a rename, a format, a
+generated file) may be larger.
+
 ## Orient yourself
 
 Build your own picture before you judge:
