@@ -182,6 +182,9 @@ reads the same change key the review saw:
 
 Kiro's unmatched default is `ask`; that is the mechanism the gate relies on.
 The native permission rules never give the companion a blanket shell allow.
+Beyond reads, tests and `node`, they allow only the game-development tools:
+`unity`, `unityhub`, a Hub-installed Unity Editor under `~/Unity/Hub/Editor/`,
+and Blender unpacked under `~/opt/blender-*/`.
 
 ## Compaction
 

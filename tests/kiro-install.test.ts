@@ -21,6 +21,7 @@ import {
 	install,
 	packageVersion,
 	parseVersion,
+	companionRules,
 	preflight,
 	skillFolders,
 	versionAtLeast,
@@ -179,6 +180,7 @@ describe("kiro install: a fresh install", () => {
 			assert.ok(!(shell?.match as string[]).includes("node *"), "the reviewer keeps the narrow test commands");
 			assert.ok((shell?.match as string[]).includes("npm test"));
 			assert.ok(!(shell?.match as string[]).includes("npm run *"), "the reviewer may not run an arbitrary project script");
+			assert.ok(!(shell?.match as string[]).includes("unity *"), "the reviewer may not run the game tools");
 			const writer = readJson(path.join(temp.kiro, "agents", "ca-writer.json"));
 			assert.deepEqual(writer.tools, []);
 		});
@@ -201,6 +203,17 @@ describe("kiro install: a fresh install", () => {
 			const wrap = fs.readFileSync(path.join(skills, "wrap-up", "references", "kiro.md"), "utf8");
 			assert.ok(wrap.includes(path.join(temp.kiro, "companion-agents", "platforms", "kiro", "scripts", "session-log.ts")));
 		});
+	});
+});
+
+describe("kiro install: the game tools", () => {
+	test("the companion may run Unity and Blender, anchored to the home folder", () => {
+		const rules = companionRules("/payload", "/home/u/.kiro", "/home/u") as Array<Record<string, unknown>>;
+		const shell = rules.find((rule) => rule.capability === "shell" && rule.effect === "allow");
+		const match = shell?.match as string[];
+		for (const command of ["unity *", "unityhub *", "/home/u/Unity/Hub/Editor/*/Editor/Unity *", "/home/u/opt/blender-*/blender *"]) {
+			assert.ok(match.includes(command), command);
+		}
 	});
 });
 
