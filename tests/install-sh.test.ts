@@ -90,7 +90,10 @@ describe("install.sh: settings merge", () => {
 			assert.equal(after.env.KEEP, "1");
 			assert.equal(after.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE, snippet.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE);
 			assert.deepEqual(after.permissions.deny, ["Bash(rm -rf /:*)"]);
-			assert.deepEqual(after.permissions.allow, ["Bash(ls:*)", ...snippet.permissions.allow]);
+			const expanded = snippet.permissions.allow.map((rule) => (rule.startsWith("Bash(~/") ? `Bash(${home}${rule.slice(6)}` : rule));
+			assert.deepEqual(after.permissions.allow, ["Bash(ls:*)", ...expanded]);
+			assert.ok(after.permissions.allow.includes(`Bash(${home}/Unity/Hub/Editor/*/Editor/Unity:*)`), "a Bash path rule is anchored to the home folder");
+			assert.ok(after.permissions.allow.includes("Read(~/agent-notes/**)"), "a Read rule keeps its tilde");
 			assert.deepEqual(after.permissions.ask, snippet.permissions.ask);
 			assert.deepEqual(after.permissions.additionalDirectories, [path.join(home, "agent-notes")]);
 			assert.ok(fs.readdirSync(dir).some((name) => name.startsWith("settings.json.bak-")), "a backup exists");

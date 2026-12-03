@@ -4,7 +4,14 @@
   },
   "permissions": {
     "additionalDirectories": ["~/agent-notes"],
-    "allow": ["Read(~/agent-notes/**)", "Edit(~/agent-notes/**)"],
+    "allow": [
+      "Read(~/agent-notes/**)",
+      "Edit(~/agent-notes/**)",
+      "Bash(unity:*)",
+      "Bash(unityhub:*)",
+      "Bash(~/Unity/Hub/Editor/*/Editor/Unity:*)",
+      "Bash(~/opt/blender-*/blender:*)"
+    ],
     "ask": [
       "Bash(git push:*)",
       "Bash(gh pr checkout:*)",
