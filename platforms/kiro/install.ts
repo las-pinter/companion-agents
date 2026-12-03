@@ -209,9 +209,17 @@ export const REVIEWER_COMMANDS = ["npm test", "npm test *", "npm run lint", "npm
  * already has. The reviewer keeps the narrower test commands.
  */
 export const SCRIPT_COMMANDS = ["node *"];
+/**
+ * The game-development tools the companion may run silently: the Unity CLI and Hub,
+ * a Unity Editor installed by the Hub (batchmode builds and tests), and Blender
+ * unpacked under `~/opt`. Anchored to the home folder so no other binary matches.
+ */
+export function toolCommands(home: string): string[] {
+	return ["unity *", "unityhub *", `${home}/Unity/Hub/Editor/*/Editor/Unity *`, `${home}/opt/blender-*/blender *`];
+}
 
 /** The companion's capability rules. */
-export function companionRules(payload: string, kiroHome: string): unknown[] {
+export function companionRules(payload: string, kiroHome: string, home: string = homedir()): unknown[] {
 	const agents = join(kiroHome, "agents");
 	const skills = join(kiroHome, "skills");
 	return [
@@ -222,7 +230,7 @@ export function companionRules(payload: string, kiroHome: string): unknown[] {
 		{ capability: "fs_write", match: ["./**", "~/agent-notes/**"], effect: "allow" },
 		{ capability: "skill", match: ["*"], effect: "allow" },
 		{ capability: "subagent", match: ["ca-reviewer"], effect: "allow" },
-		{ capability: "shell", match: [...READ_COMMANDS, ...TEST_COMMANDS, ...SCRIPT_COMMANDS], effect: "allow" },
+		{ capability: "shell", match: [...READ_COMMANDS, ...TEST_COMMANDS, ...SCRIPT_COMMANDS, ...toolCommands(home)], effect: "allow" },
 	];
 }
 
