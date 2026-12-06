@@ -177,7 +177,7 @@ install_claude() {
     local merged
     # Rules an earlier snippet added and the current one dropped: the merge
     # only adds, so without this a retired ask keeps prompting after an update.
-    local retired='["Bash(gh pr:*)", "Bash(gh run:*)", "Bash(gh release:*)"]'
+    local retired='["Bash(gh pr:*)", "Bash(gh run:*)", "Bash(gh release:*)", "Bash(git push:*)", "Bash(gh pr create:*)", "Bash(gh pr new:*)"]'
     merged="$(jq -n --argjson cur "$current" --slurpfile snip "$SNIPPET" --arg home "$HOME" --argjson retired "$retired" '
         def union($a; $b): ($a // []) + [($b // [])[] | select(. as $x | ($a // []) | index($x) | not)];
         ($snip[0]) as $s

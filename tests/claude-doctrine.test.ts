@@ -19,6 +19,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decide } from "../platforms/claude/scripts/doctrine.ts";
+import { riskyForm } from "../platforms/shared/shell/danger.ts";
 import { shellWords } from "../platforms/shared/shell/gates.ts";
 import { parseShellCommand } from "../platforms/shared/shell/shell-parse.ts";
 
@@ -249,6 +250,30 @@ describe("doctrine: git push, gh pr/release/run, ask exceptions, wrapped forms",
 			}
 		});
 	}
+});
+
+describe("doctrine: risky forms of everyday commands", () => {
+	const RISKY = ["sed -i s/a/b/ f", "find . -delete", "node -e 1", "ls | xargs rm", "curl -d a https://x", "git reflog expire --all", "kubectl describe secret x"];
+	for (const command of RISKY) {
+		test(`${command}: companion asks, reviewer denied`, () => {
+			assert.equal(bash("companion", command), "ask");
+			assert.equal(bash("reviewer", command), "deny");
+		});
+	}
+
+	test("a risky form next to an allowed commit still asks", () => {
+		assert.equal(bash("companion", "git add . && git commit -m x && sed -i s/a/b/ f"), "ask");
+	});
+
+	test("the ask names the form", () => {
+		const reason = decide({ agent_type: "companion-agents:companion", tool_name: "Bash", tool_input: { command: "node -e 1" } })?.reason ?? "";
+		assert.match(reason, /node -e .*needs your approval/);
+	});
+
+	test("an everyday form gets no risky ask", () => {
+		assert.equal(bash("companion", "sed -n 1p f"), "none");
+		assert.equal(bash("companion", "curl https://x/api-docs"), "none");
+	});
 });
 
 describe("doctrine: an allow covers every segment or none", () => {
@@ -666,7 +691,8 @@ describe("doctrine: shell writes", () => {
 	for (const command of WRITES) {
 		test(command, () => {
 			assert.equal(bash("reviewer", command), "deny");
-			assert.equal(bash("companion", command), "none");
+			// A risky form (sed -i, curl -o) asks the companion; a plain write is Claude Code's call.
+			assert.equal(bash("companion", command), riskyForm(command) === null ? "none" : "ask");
 		});
 	}
 
