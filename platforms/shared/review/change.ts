@@ -18,8 +18,7 @@ export const GIT_OPTIONS = ["-c", "core.quotePath=false"];
 export const STATUS_ARGS = ["status", "--porcelain", "-uall"];
 /**
  * `--no-color` beats `color.ui=always`: an escape code before each `+` or `-`
- * would make every changed line uncounted, so a large change would look
- * trivial to the commit gate.
+ * would make every changed line uncounted.
  */
 export const DIFF_ARGS = ["diff", "HEAD", "--no-color"];
 /** A clean tree commits nothing, so the last commit is read instead. */

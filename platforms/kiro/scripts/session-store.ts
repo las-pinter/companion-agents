@@ -22,7 +22,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { EntryLike } from "../../shared/compaction/manifest.ts";
-import { UNCOMMITTED } from "../../shared/review/brief.ts";
 import { parseVerdict } from "../../shared/review/review.ts";
 
 /** The session metadata this adapter reads. */
@@ -42,8 +41,6 @@ export interface SubAgentRun {
 	agent: string;
 	/** The brief the companion sent; a model may pass only part of the printed text. */
 	prompt: string;
-	/** The change key from the prompt, or from the brief in the transcript before the run. */
-	key: string;
 	response: string;
 	status: string;
 }
@@ -141,18 +138,6 @@ function neutralTool(name: string): string {
 /** The reviewer name whose completion becomes a review entry. */
 export const DEFAULT_REVIEWER = "ca-reviewer";
 
-/** A change key line: the review brief's metadata for the commit gate. */
-export const CHANGE_KEY = /Change key:\s*([0-9a-f]{16})\b/;
-
-/** The change key line the review brief carries. */
-export const changeKeyLine = (key: string): string => `Change key: ${key}`;
-
-/** The change key in a text, or "". */
-export function changeKeyIn(text: string): string {
-	const match = CHANGE_KEY.exec(text);
-	return match ? match[1] : "";
-}
-
 /**
  * Map the payloads of one session to the shared entry shape and the facts the
  * adapter needs.
@@ -173,24 +158,17 @@ export function mapPayloads(
 	const denials: ToolDenial[] = [];
 	const subAgents: SubAgentRun[] = [];
 	const hooks: string[] = [];
-	const pending = new Map<string, { agent: string; prompt: string; key: string }>();
+	const pending = new Map<string, { agent: string; prompt: string }>();
 	let credits: CreditSplit | null = null;
 	let contextUsage: number | null = null;
 	/** The tool calls waiting for a result, by id; and the id-less ones in order. */
 	const pendingById = new Map<string, string>();
 	const pendingOrder: string[] = [];
-	/**
-	 * The last change key seen in a tool result of this turn. A model may pass
-	 * only the head of the printed brief to the reviewer, so the key would be
-	 * lost; the transcript keeps the whole brief. A new user message resets it.
-	 */
-	let lastKey = "";
 
 	for (const payload of payloads) {
 		const type = typeof payload.type === "string" ? payload.type : "";
 		const at = typeof payload.timestamp === "string" ? payload.timestamp : undefined;
 		if (type === "user") {
-			lastKey = "";
 			// A new turn cannot inherit a call from the previous one.
 			pendingById.clear();
 			pendingOrder.length = 0;
@@ -261,17 +239,6 @@ export function mapPayloads(
 				},
 				timestamp: at,
 			});
-			if (typeof payload.content === "string") {
-				// The review brief prints its scope; only a working-tree brief carries
-				// a key. A ref or path review clears the earlier brief's key so the
-				// next run cannot inherit it.
-				const scope = /^Scope:\s*(.+)$/m.exec(payload.content);
-				if (scope) lastKey = scope[1].trim() === UNCOMMITTED ? changeKeyIn(payload.content) : "";
-				else {
-					const found = changeKeyIn(payload.content);
-					if (found) lastKey = found;
-				}
-			}
 			continue;
 		}
 		if (type === "sub_agent_start") {
@@ -279,9 +246,7 @@ export function mapPayloads(
 			const agent = typeof payload.subAgentName === "string" ? payload.subAgentName : "";
 			const prompt = typeof payload.prompt === "string" ? payload.prompt : "";
 			if (subSessionId) {
-				pending.set(subSessionId, { agent, prompt, key: changeKeyIn(prompt) || lastKey });
-				// The brief belongs to one run; a second run must bring its own.
-				lastKey = "";
+				pending.set(subSessionId, { agent, prompt });
 				// Time the reviewer run from its start, not from the turn that launched it.
 				if (agent === reviewer) entries.push({ type: "custom", customType: "companion-agents:review-start", timestamp: at });
 			}
@@ -293,7 +258,7 @@ export function mapPayloads(
 			const agent = typeof payload.subAgentName === "string" ? payload.subAgentName : (start?.agent ?? "");
 			const response = typeof payload.response === "string" ? payload.response : "";
 			const status = typeof payload.status === "string" ? payload.status : "unknown";
-			subAgents.push({ subSessionId, agent, prompt: start?.prompt ?? "", key: start?.key ?? "", response, status });
+			subAgents.push({ subSessionId, agent, prompt: start?.prompt ?? "", response, status });
 			if (agent === reviewer) {
 				const verdict = parseVerdict(response);
 				if (verdict) {

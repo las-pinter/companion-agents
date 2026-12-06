@@ -268,12 +268,6 @@ export function companionHooks(payload: string, kiroHome: string, kiroCli: strin
 			timeout: 10,
 		},
 		{
-			name: "companion-agents-review-record",
-			trigger: "Stop",
-			action: { type: "command", command: nodeCommand(payload, "review-record.ts", [kiro]) },
-			timeout: 10,
-		},
-		{
 			name: "companion-agents-precompact",
 			trigger: "PreCompact",
 			action: { type: "command", command: nodeCommand(payload, "compact.ts", ["pre", kiro]) },

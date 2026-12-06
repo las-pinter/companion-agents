@@ -147,9 +147,11 @@ describe("kiro install: a fresh install", () => {
 			assert.equal((agent.resources as string[]).length, skillFolders(contentDir).length);
 			assert.ok((agent.resources as string[]).every((resource) => resource.includes(`/skills/`) && resource.endsWith("/SKILL.md")));
 			const triggers = (agent.hooks as Array<Record<string, unknown>>).map((hook) => hook.trigger);
-			for (const trigger of ["SessionStart", "PermissionRequest", "Stop", "PreCompact", "PostCompact", "SessionEnd"]) {
+			for (const trigger of ["SessionStart", "PermissionRequest", "PreCompact", "PostCompact", "SessionEnd"]) {
 				assert.ok(triggers.includes(trigger), `${trigger} hook`);
 			}
+			// No commit gate: the review verdict recorder is gone.
+			assert.ok(!triggers.includes("Stop"), "no Stop hook");
 			const end = (agent.hooks as Array<Record<string, unknown>>).find((hook) => hook.trigger === "SessionEnd");
 			const command = String((end?.action as Record<string, unknown>).command);
 			assert.match(command, /session-log-end\.ts/);

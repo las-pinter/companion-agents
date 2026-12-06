@@ -1,13 +1,13 @@
 /**
- * The Kiro commit doctrine (platforms/kiro/scripts/gate.ts).
+ * The Kiro doctrine (platforms/kiro/scripts/gate.ts).
  *
  * The command classification comes from the shared gates; this suite pins the
- * Kiro verdicts: the companion allows a git command and a reviewed or
- * trivial commit, asks for everything else, and the reviewer denies every
- * history, publish, or write segment it can see.
+ * Kiro verdicts: the companion allows git work (a commit, a plain push,
+ * `gh pr create`) with no review gate, asks for everything else and for every
+ * risky form, and the reviewer denies every history, publish, write, or risky
+ * segment it can see.
  *
- * A real temporary git repository is built for the commit-gate tests. The hook
- * entry points are run as child processes; they never start Kiro.
+ * The hook entry points are run as child processes; they never start Kiro.
  *
  * Run: node --experimental-strip-types --test tests/kiro-gate.test.ts
  */
@@ -19,9 +19,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { changeKey } from "../platforms/kiro/scripts/change.ts";
-import { commandDecision, permissionOutput, preToolResult, OTHER_REPO_ASK, UNGATED_ASK, type GateContext } from "../platforms/kiro/scripts/gate.ts";
-import { recordReview } from "../platforms/kiro/scripts/state.ts";
+import { commandDecision, permissionOutput, preToolResult, UNGATED_ASK, type GateContext } from "../platforms/kiro/scripts/gate.ts";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const gateScript = path.join(repoRoot, "platforms", "kiro", "scripts", "gate.ts");
@@ -58,20 +56,43 @@ function repoWithChange(root: string): string {
 const ctx = (cwd: string, stateDir: string): GateContext => ({ cwd, stateDir, sessionId: "sess_1", now: new Date("2026-11-20T00:00:00Z") });
 
 describe("kiro doctrine: the companion", () => {
-	test("a git command is allowed", () => {
+	test("git work is allowed: add, commit, plain push, pr create", () => {
 		withTemp((root) => {
 			const context = ctx(root, path.join(root, "state"));
-			for (const command of ["git add .", "git pull", "git merge topic", "git rebase main", "git tag v1.0.0"]) {
+			for (const command of [
+				"git add .",
+				"git pull",
+				"git merge topic",
+				"git rebase main",
+				"git tag v1.0.0",
+				"git push origin main",
+				"git push -u origin feature",
+				"gh pr create --fill",
+				"git add -A && git commit -m x && git push",
+			]) {
 				assert.equal(commandDecision("companion", command, context).verdict, "allow", command);
 			}
 		});
 	});
 
-	test("a publish and a program-running verb ask, while local git work is allowed", () => {
+	test("an unreviewed non-trivial commit is allowed with no review gate", () => {
+		withTemp((root) => {
+			const cwd = repoWithChange(root);
+			const context = ctx(cwd, path.join(root, "state"));
+			assert.equal(commandDecision("companion", "git commit -m x", context).verdict, "allow");
+			assert.equal(commandDecision("companion", "git commit --amend --no-edit", context).verdict, "allow");
+			assert.equal(commandDecision("companion", `cd ${cwd} && cargo fmt && git add -A && git commit -q -m x`, context).verdict, "allow");
+		});
+	});
+
+	test("a force push, a ref deletion, and the other publish forms ask", () => {
 		withTemp((root) => {
 			const context = ctx(root, path.join(root, "state"));
 			for (const command of [
 				"git push -f origin main",
+				"git push --force-with-lease",
+				"git push origin +dev",
+				"git push --delete origin old",
 				"git push origin :old",
 				"git -c core.hooksPath=/tmp commit -m x",
 				"git pull --upload-pack='touch x' origin",
@@ -81,11 +102,28 @@ describe("kiro doctrine: the companion", () => {
 			]) {
 				assert.equal(commandDecision("companion", command, context).verdict, "ask", command);
 			}
-			for (const command of ["git tag -d v1", "git tag -f v1", "git reset --hard", "git push origin main", "gh pr create"]) {
+			for (const command of ["git tag -d v1", "git tag -f v1", "git reset --hard"]) {
 				assert.equal(commandDecision("companion", command, context).verdict, "allow", command);
 			}
-			// An amend is still a commit, so the review gate owns it.
-			assert.equal(commandDecision("companion", "git commit --amend --no-edit", context).verdict, "ask");
+		});
+	});
+
+	test("a risky form asks, also beside git work", () => {
+		withTemp((root) => {
+			const context = ctx(root, path.join(root, "state"));
+			for (const command of [
+				"git reflog expire --all",
+				"git reflog delete HEAD@{1}",
+				"ls | xargs git rm",
+				"git add . && sed -i s/a/b/ f",
+				"node -e 1",
+				"curl -d a https://x",
+				"kubectl get secret x -o yaml",
+			]) {
+				const decision = commandDecision("companion", command, context);
+				assert.equal(decision.verdict, "ask", command);
+				assert.match(decision.reason, /can change files, run code, or send data/, command);
+			}
 		});
 	});
 
@@ -111,17 +149,9 @@ describe("kiro doctrine: the companion", () => {
 		});
 	});
 
-	test("the observed commit chain allows a trivial change", () => {
+	test("the observed commit chain allows", () => {
 		withTemp((root) => {
-			const cwd = path.join(root, "repo");
-			fs.mkdirSync(cwd);
-			git(cwd, ["init"]);
-			git(cwd, ["config", "user.email", "test@example.com"]);
-			git(cwd, ["config", "user.name", "Test"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "one\n");
-			git(cwd, ["add", "."]);
-			git(cwd, ["commit", "-m", "baseline"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "two\n");
+			const cwd = repoWithChange(root);
 			const chain = [
 				`cd ${cwd} && cargo fmt && git add -A && git commit -q -F - <<'EOF' | grep -v Passed | tail -5`,
 				"msg",
@@ -129,19 +159,6 @@ describe("kiro doctrine: the companion", () => {
 				"git log --oneline -1",
 			].join("\n");
 			assert.equal(commandDecision("companion", chain, ctx(cwd, path.join(root, "state"))).verdict, "allow");
-		});
-	});
-
-	test("the commit review still runs inside a chain", () => {
-		withTemp((root) => {
-			const cwd = repoWithChange(root);
-			const decision = commandDecision(
-				"companion",
-				`cd ${cwd} && cargo fmt && git add -A && git commit -q -m x`,
-				ctx(cwd, path.join(root, "state")),
-			);
-			assert.equal(decision.verdict, "ask");
-			assert.match(decision.reason, /no independent review/);
 		});
 	});
 
@@ -153,138 +170,17 @@ describe("kiro doctrine: the companion", () => {
 			assert.match(decision.reason, /mixes/);
 		});
 	});
-
-	test("a commit of a trivial change is allowed", () => {
-		withTemp((root) => {
-			const cwd = path.join(root, "repo");
-			fs.mkdirSync(cwd);
-			git(cwd, ["init"]);
-			git(cwd, ["config", "user.email", "test@example.com"]);
-			git(cwd, ["config", "user.name", "Test"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "one\n");
-			git(cwd, ["add", "."]);
-			git(cwd, ["commit", "-m", "baseline"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "two\n");
-			assert.equal(commandDecision("companion", "git commit -m x", ctx(cwd, path.join(root, "state"))).verdict, "allow");
-			assert.equal(commandDecision("companion", "git commit -C HEAD -m x", ctx(cwd, path.join(root, "state"))).verdict, "allow");
-		});
-	});
-
-	test("an unreviewed non-trivial commit asks, an approved one allows, and a changed tree asks again", () => {
-		withTemp((root) => {
-			const cwd = repoWithChange(root);
-			const stateDir = path.join(root, "state");
-			const context = ctx(cwd, stateDir);
-			assert.equal(commandDecision("companion", "git commit -m x", context).verdict, "ask");
-			const { key } = changeKey(cwd);
-			recordReview(stateDir, key, { verdict: "Approve", at: "2026-11-20T00:00:00Z", subSession: "sub-1" });
-			assert.equal(commandDecision("companion", "git commit -m x", context).verdict, "allow");
-			fs.appendFileSync(path.join(cwd, "a.txt"), "more\n");
-			assert.equal(commandDecision("companion", "git commit -m x", context).verdict, "ask");
-		});
-	});
-
-	test("a review that asked for changes still asks", () => {
-		withTemp((root) => {
-			const cwd = repoWithChange(root);
-			const stateDir = path.join(root, "state");
-			const { key } = changeKey(cwd);
-			recordReview(stateDir, key, { verdict: "Request Changes", at: "2026-11-20T00:00:00Z", subSession: "sub-1" });
-			const decision = commandDecision("companion", "git commit -m x", ctx(cwd, stateDir));
-			assert.equal(decision.verdict, "ask");
-			assert.match(decision.reason, /Request Changes/);
-		});
-	});
-
-	test("a cd into a nested repository asks", () => {
-		withTemp((root) => {
-			const cwd = path.join(root, "repo");
-			fs.mkdirSync(cwd);
-			git(cwd, ["init"]);
-			git(cwd, ["config", "user.email", "test@example.com"]);
-			git(cwd, ["config", "user.name", "Test"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "one\n");
-			git(cwd, ["add", "."]);
-			git(cwd, ["commit", "-m", "baseline"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "two\n");
-			const nested = path.join(cwd, "nested");
-			fs.mkdirSync(nested);
-			git(nested, ["init"]);
-			git(nested, ["config", "user.email", "test@example.com"]);
-			git(nested, ["config", "user.name", "Test"]);
-			fs.writeFileSync(path.join(nested, "b.txt"), "one\n");
-			git(nested, ["add", "."]);
-			git(nested, ["commit", "-m", "baseline"]);
-			fs.writeFileSync(path.join(nested, "b.txt"), "two\n");
-			const decision = commandDecision("companion", `cd ${nested} && git commit -m x`, ctx(cwd, path.join(root, "state")));
-			assert.equal(decision.verdict, "ask");
-			assert.equal(decision.reason, OTHER_REPO_ASK);
-			// A trailing cd back into the session does not hide the commit's repository.
-			const trailing = commandDecision(
-				"companion",
-				`cd ${nested} && git commit -m x; cd ${cwd}`,
-				ctx(cwd, path.join(root, "state")),
-			);
-			assert.equal(trailing.verdict, "ask");
-			assert.equal(trailing.reason, OTHER_REPO_ASK);
-			// A git global option before the subcommand does not hide the commit.
-			const pager = commandDecision("companion", `cd ${nested} && git --no-pager commit -m x`, ctx(cwd, path.join(root, "state")));
-			assert.equal(pager.verdict, "ask");
-			assert.equal(pager.reason, OTHER_REPO_ASK);
-			const shortPager = commandDecision("companion", `cd ${nested} && git -p commit -m x`, ctx(cwd, path.join(root, "state")));
-			assert.equal(shortPager.verdict, "ask");
-			assert.equal(shortPager.reason, OTHER_REPO_ASK);
-		});
-	});
-
-	test("a cd inside the same repository still allows", () => {
-		withTemp((root) => {
-			const cwd = path.join(root, "repo");
-			fs.mkdirSync(cwd);
-			git(cwd, ["init"]);
-			git(cwd, ["config", "user.email", "test@example.com"]);
-			git(cwd, ["config", "user.name", "Test"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "one\n");
-			git(cwd, ["add", "."]);
-			git(cwd, ["commit", "-m", "baseline"]);
-			fs.writeFileSync(path.join(cwd, "a.txt"), "two\n");
-			fs.mkdirSync(path.join(cwd, "sub"));
-			const decision = commandDecision("companion", `cd ${cwd}/sub && git commit -m x`, ctx(cwd, path.join(root, "state")));
-			assert.equal(decision.verdict, "allow");
-		});
-	});
-
-	test("a commit against another repository asks", () => {
-		withTemp((root) => {
-			const cwd = repoWithChange(root);
-			const context = ctx(cwd, path.join(root, "state"));
-			const decision = commandDecision("companion", "git -C /elsewhere commit -m x", context);
-			assert.equal(decision.verdict, "ask");
-			assert.equal(decision.reason, OTHER_REPO_ASK);
-		});
-	});
-
-	test("a review record without a sub-session does not unlock the commit", () => {
-		withTemp((root) => {
-			const cwd = repoWithChange(root);
-			const stateDir = path.join(root, "state");
-			const { key } = changeKey(cwd);
-			recordReview(stateDir, key, { verdict: "Approve", at: "2026-11-20T00:00:00Z" });
-			const decision = commandDecision("companion", "git commit -m x", ctx(cwd, stateDir));
-			assert.equal(decision.verdict, "ask");
-			assert.match(decision.reason, /no independent review/);
-		});
-	});
 });
 
 describe("kiro doctrine: the reviewer", () => {
-	test("every history, publish, or write segment is denied", () => {
+	test("every history, publish, write, or risky segment is denied", () => {
 		withTemp((root) => {
 			const context = ctx(root, path.join(root, "state"));
 			for (const command of [
 				"git commit -m x",
 				"git add .",
 				"git push",
+				"git push -f",
 				"gh pr create",
 				"rm -rf build",
 				"sed -i s/a/b/ x",
@@ -292,6 +188,9 @@ describe("kiro doctrine: the reviewer", () => {
 				"git diff --output=/tmp/x",
 				"git log --output /tmp/x",
 				"bash <<EOF\nchmod 700 x\nEOF",
+				"git reflog expire --all",
+				"node -e 1",
+				"kubectl describe secret x",
 			]) {
 				assert.equal(commandDecision("reviewer", command, context).verdict, "deny", command);
 			}
@@ -301,7 +200,7 @@ describe("kiro doctrine: the reviewer", () => {
 	test("a read or a test command is left to the policy", () => {
 		withTemp((root) => {
 			const context = ctx(root, path.join(root, "state"));
-			for (const command of ["git status", "git diff", "npm test", "node --test tests/x.test.ts", "ls", "gh pr view 1", "gh run list"]) {
+			for (const command of ["git status", "git diff", "npm test", "node --test tests/x.test.ts", "ls", "gh pr view 1", "gh run list", "kubectl get pods"]) {
 				assert.equal(commandDecision("reviewer", command, context).verdict, "allow", command);
 			}
 		});
@@ -357,32 +256,31 @@ describe("kiro doctrine: the hook entry points", () => {
 			["--experimental-strip-types", "--no-warnings", gateScript, mode, profile, `--home=${root}`, `--kiro-home=${path.join(root, "kiro")}`],
 			{ input: JSON.stringify(input), encoding: "utf8" },
 		);
+	const request = (root: string, command: string) => ({
+		session_id: "sess_1",
+		cwd: root,
+		hook_event_name: "PermissionRequest",
+		tool_name: "execute_bash",
+		tool_input: { command },
+	});
 
-	test("the companion's PermissionRequest returns an allow for a git command", () => {
+	test("the companion's PermissionRequest returns an allow for git work and a plain push", () => {
 		withTemp((root) => {
-			const result = run("permission", "companion", root, {
-				session_id: "sess_1",
-				cwd: root,
-				hook_event_name: "PermissionRequest",
-				tool_name: "execute_bash",
-				tool_input: { command: "git add ." },
-			});
-			assert.equal(result.status, 0, result.stderr);
-			assert.equal(JSON.parse(result.stdout).hookSpecificOutput.decision.behavior, "allow");
+			for (const command of ["git add .", "git push origin dev"]) {
+				const result = run("permission", "companion", root, request(root, command));
+				assert.equal(result.status, 0, result.stderr);
+				assert.equal(JSON.parse(result.stdout).hookSpecificOutput.decision.behavior, "allow", command);
+			}
 		});
 	});
 
-	test("the companion's publish command produces no output, so Kiro asks", () => {
+	test("a force push and a risky form produce no output, so Kiro asks", () => {
 		withTemp((root) => {
-			const result = run("permission", "companion", root, {
-				session_id: "sess_1",
-				cwd: root,
-				hook_event_name: "PermissionRequest",
-				tool_name: "execute_bash",
-				tool_input: { command: "git push --force" },
-			});
-			assert.equal(result.status, 0, result.stderr);
-			assert.equal(result.stdout.trim(), "");
+			for (const command of ["git push --force", "git reflog expire --all"]) {
+				const result = run("permission", "companion", root, request(root, command));
+				assert.equal(result.status, 0, result.stderr);
+				assert.equal(result.stdout.trim(), "", command);
+			}
 		});
 	});
 
