@@ -151,7 +151,60 @@ describe("shell gate: the observed chain", () => {
 		assert.deepEqual(hits(chain, repo), [SUPPORT, "history"].sort());
 	});
 
-	test("a publish in the chain is still a publish", () => {
-		assert.deepEqual(hits("cd /repo && cargo fmt && git add -A && git push", repo), [SUPPORT, "history", "publish"].sort());
+	test("a plain push in the chain is history", () => {
+		assert.deepEqual(hits("cd /repo && cargo fmt && git add -A && git push", repo), [SUPPORT, "history"].sort());
 	});
+
+	test("a force push in the chain is still a publish", () => {
+		assert.deepEqual(hits("cd /repo && cargo fmt && git add -A && git push -f", repo), [SUPPORT, "history", "publish"].sort());
+	});
+});
+
+describe("shell gate: push and pull request", () => {
+	for (const command of [
+		"git push",
+		"git push origin dev",
+		"git push -u origin feature",
+		"git push --set-upstream origin feature",
+		"git push origin HEAD:refs/heads/x",
+		"git push --follow-tags",
+		"git push --dry-run",
+		"git push --tags",
+		"gh pr create --fill",
+		"gh pr new",
+		"gh -R o/r pr create",
+	]) {
+		test(`${command} is history`, () => {
+			assert.deepEqual(hits(command), ["history"]);
+		});
+	}
+
+	for (const command of [
+		"git push -f",
+		"git push --force",
+		"git push --forc",
+		"git push -uf origin x",
+		"git push --force-with-lease",
+		"git push --force-if-includes",
+		"git push origin +dev",
+		"git push origin +HEAD:dev",
+		"git push --delete origin x",
+		"git push -d origin x",
+		"git push origin :x",
+		"git push --mirror",
+		"git push --prune origin",
+		"git push --receive-pack=evil origin",
+		"git push --exec=evil origin",
+		"git push ext::sh",
+		"sudo git push",
+		"git push $REMOTE",
+		"gh pr merge 1",
+		"gh pr edit 1",
+		"gh release create v1",
+		"gh run cancel 1",
+	]) {
+		test(`${command} is publish`, () => {
+			assert.deepEqual(hits(command), ["publish"]);
+		});
+	}
 });

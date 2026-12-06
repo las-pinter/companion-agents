@@ -71,17 +71,17 @@ describe("kiro doctrine: the companion", () => {
 		withTemp((root) => {
 			const context = ctx(root, path.join(root, "state"));
 			for (const command of [
-				"git push origin main",
+				"git push -f origin main",
+				"git push origin :old",
 				"git -c core.hooksPath=/tmp commit -m x",
 				"git pull --upload-pack='touch x' origin",
-				"gh pr create",
 				"gh pr merge 4 --squash",
 				"gh release create v1",
 				"gh run delete 3",
 			]) {
 				assert.equal(commandDecision("companion", command, context).verdict, "ask", command);
 			}
-			for (const command of ["git tag -d v1", "git tag -f v1", "git reset --hard"]) {
+			for (const command of ["git tag -d v1", "git tag -f v1", "git reset --hard", "git push origin main", "gh pr create"]) {
 				assert.equal(commandDecision("companion", command, context).verdict, "allow", command);
 			}
 			// An amend is still a commit, so the review gate owns it.
@@ -379,7 +379,7 @@ describe("kiro doctrine: the hook entry points", () => {
 				cwd: root,
 				hook_event_name: "PermissionRequest",
 				tool_name: "execute_bash",
-				tool_input: { command: "git push" },
+				tool_input: { command: "git push --force" },
 			});
 			assert.equal(result.status, 0, result.stderr);
 			assert.equal(result.stdout.trim(), "");

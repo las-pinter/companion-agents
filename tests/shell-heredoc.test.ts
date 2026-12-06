@@ -92,7 +92,7 @@ describe("heredocs: a form the gate does not read stays fail-closed", () => {
 	}
 
 	test("a here-string keeps the rest of its line in the gate", () => {
-		assert.deepEqual(hits("git commit -F - <<<'msg' && git push"), ["history", "publish"].sort());
+		assert.deepEqual(hits("git commit -F - <<<'msg' && git push -f"), ["history", "publish"].sort());
 		assert.deepEqual(hits("git commit -F - <<<'msg'; rm -rf x"), ["history", "write"].sort());
 	});
 

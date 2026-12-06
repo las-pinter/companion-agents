@@ -70,8 +70,11 @@ const rule = (tool: string, match: string, verdict: "allow" | "ask" | "deny", re
 describe("pi policy: the built-in doctrine", () => {
 	test("the companion runs history, asks on publishes, and may write", () => {
 		assert.equal(bash(companion, "git add . && git commit -m 'x'"), "allow");
-		assert.equal(bash(companion, "git push origin main"), "ask");
-		assert.equal(bash(companion, "gh pr create --fill"), "ask");
+		assert.equal(bash(companion, "git push origin main"), "allow");
+		assert.equal(bash(companion, "gh pr create --fill"), "allow");
+		assert.equal(bash(companion, "git push --force"), "ask");
+		assert.equal(bash(companion, "git push origin :old"), "ask");
+		assert.equal(bash(companion, "gh pr merge 1"), "ask");
 		assert.equal(bash(companion, "git tag -d v1"), "allow");
 		assert.equal(bash(companion, "git reset --hard"), "allow");
 		assert.equal(bash(companion, "rm -rf dist"), "allow");
@@ -79,7 +82,7 @@ describe("pi policy: the built-in doctrine", () => {
 	});
 
 	test("the companion still asks through a wrapper or a substitution", () => {
-		assert.equal(bash(companion, "cd sub && git push"), "ask");
+		assert.equal(bash(companion, "sudo git push"), "ask");
 		assert.equal(bash(companion, "bash -c 'git push'"), "ask");
 		assert.equal(bash(companion, "echo $(git push)"), "ask");
 	});
@@ -102,7 +105,8 @@ describe("pi policy: the built-in doctrine", () => {
 		].join("\n");
 		assert.equal(bash(companion, chain), "allow");
 		assert.equal(bash(reviewer, chain), "deny");
-		assert.equal(bash(companion, "cargo fmt && git add -A && git push"), "ask");
+		assert.equal(bash(companion, "cargo fmt && git add -A && git push"), "allow");
+		assert.equal(bash(companion, "cargo fmt && git add -A && git push -f"), "ask");
 		// Pi keeps its broader local-shell allowance: a cd is not a new ask.
 		assert.equal(bash(companion, "cd sub && git commit -m x"), "allow");
 	});
@@ -199,7 +203,7 @@ describe("pi policy: your rules override the doctrine", () => {
 		try {
 			assert.equal(bash(companion, "git push origin main", state, box.env), "allow");
 			assert.equal(bash(companion, "git push --force", state, box.env), "allow");
-			assert.equal(bash(companion, "gh pr create", state, box.env), "ask");
+			assert.equal(bash(companion, "gh pr merge 1", state, box.env), "ask");
 		} finally {
 			box.cleanup();
 		}
@@ -245,7 +249,7 @@ describe("pi policy: your rules override the doctrine", () => {
 		try {
 			const policy: PolicyState = { rules: [], errors: [], grants: [{ tool: "bash", match: "^git\\s+push\\b" }] };
 			assert.equal(bash(companion, "git push origin main", policy, box.env), "allow");
-			const decision = decidePolicy(companion, "bash", { command: "git push" }, policy, box.env);
+			const decision = decidePolicy(companion, "bash", { command: "git push -f" }, policy, box.env);
 			assert.equal(decision.source, "session");
 		} finally {
 			box.cleanup();
@@ -544,8 +548,8 @@ describe("pi policy: editing and reporting", () => {
 		const box = sandbox();
 		try {
 			const policy: PolicyState = { rules: [], errors: [], grants: [] };
-			const decision = decidePolicy(companion, "bash", { command: "git push" }, policy, box.env);
-			const record = JSON.parse(decisionRecord(companion, "bash", { command: "git push" }, decision, { session: "s1" }));
+			const decision = decidePolicy(companion, "bash", { command: "git push -f" }, policy, box.env);
+			const record = JSON.parse(decisionRecord(companion, "bash", { command: "git push -f" }, decision, { session: "s1" }));
 			assert.equal(record.agent, "companion-agents:companion");
 			assert.equal(record.verdict, "ask");
 			assert.equal(record.source, "doctrine");

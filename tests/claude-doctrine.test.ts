@@ -2,7 +2,8 @@
  * The Claude Code doctrine hook (platforms/claude/scripts/doctrine.ts).
  *
  * Per companion-agents agent: a plain git add/commit/pull/merge/rebase/tag is
- * allowed for the companion; git push, gh pr/release/run writes, the ask exceptions,
+ * allowed for the companion, and so are a plain push and `gh pr create`; a force
+ * push, a ref deletion, the other gh pr/release/run writes, the ask exceptions,
  * and wrapped forms ask for the companion; every other agent (the reviewer)
  * is denied all of these and every shell write it can see. Agents outside the
  * plugin get no decision.
@@ -102,12 +103,21 @@ const ALLOWED = [
 	"git commit -m 'fix: std::vector'",
 	"git merge -m 'note::x' feature",
 	"git merge --mess 'note::x' feature",
+	// A plain push and opening a pull request are local-work class.
+	"git push origin main",
+	"git push -u origin feature",
+	"gh pr create --fill",
+	"git add . && git push",
+	"git add -A && git commit -m x && git push",
 ];
 
 /** Publish commands and the ask exceptions. */
 const ASKED = [
-	"git push origin main",
-	"gh pr create --fill",
+	"git push -f origin main",
+	"git push --force-with-lease",
+	"git push origin +dev",
+	"git push --delete origin x",
+	"git push origin :x",
 	"gh pr merge 4 --squash",
 	"gh pr close 4",
 	"gh release create v1.0.0",
@@ -122,7 +132,7 @@ const ASKED = [
 	"git --config-env=core.hooksPath=X commit -m m",
 	"git --exec-path=/tmp/x commit -m m",
 	"git pull --upload-pack='touch x' origin",
-	"git add . && git push",
+	"git add . && git push --force",
 	// Unknown global options: the subcommand git runs is not known.
 	"git --attr-source commit push origin main",
 	"git --attr-source HEAD push",
@@ -270,8 +280,8 @@ describe("doctrine: an allow covers every segment or none", () => {
 	});
 
 	test("an ask segment beats an allow segment", () => {
-		assert.equal(bash("companion", "git status && git push"), "ask");
-		assert.equal(bash("companion", "git commit -m m && git push"), "ask");
+		assert.equal(bash("companion", "git status && git push -f"), "ask");
+		assert.equal(bash("companion", "git commit -m m && git push -f"), "ask");
 	});
 });
 
@@ -353,7 +363,8 @@ describe("doctrine: a commit chain with inert parts", () => {
 	});
 
 	test("a publish in the chain asks", () => {
-		assert.equal(bashAt("companion", "cd /repo && cargo fmt && git add -A && git push", "/repo"), "ask");
+		assert.equal(bashAt("companion", "cd /repo && cargo fmt && git add -A && git push", "/repo"), "allow");
+		assert.equal(bashAt("companion", "cd /repo && cargo fmt && git add -A && git push -f", "/repo"), "ask");
 	});
 
 	test("a file redirect, a substitution, and an outside write keep the prompt", () => {
@@ -516,7 +527,8 @@ describe("doctrine: fail closed", () => {
 	test("an ask explains the approval; a deny names who may run it", () => {
 		const reason = (profession: string, command: string): string =>
 			decide({ agent_type: `companion-agents:${profession}`, tool_name: "Bash", tool_input: { command } })?.reason ?? "";
-		assert.match(reason("companion", "git push"), /needs your approval/);
+		assert.match(reason("companion", "git push --force"), /needs your approval/);
+		assert.match(reason("companion", "git push"), /without a prompt/);
 		assert.match(reason("companion", "git commit --amend"), /without a prompt/);
 		assert.match(reason("companion", "git pull --upload-pack='touch x' origin"), /needs your approval/);
 		assert.match(reason("companion", "git commit -m m"), /without a prompt/);
@@ -529,7 +541,7 @@ describe("doctrine: fail closed", () => {
 		assert.equal(bash("reviewer", "cp a b && git commit -m x"), "deny");
 		// For the companion, cp is ungated, so the commit allow does not cover the call.
 		assert.equal(bash("companion", "cp a b && git commit -m x"), "none");
-		assert.equal(bash("companion", "git commit -m x && git push && cp a b"), "ask");
+		assert.equal(bash("companion", "git commit -m x && git push -f && cp a b"), "ask");
 	});
 
 	test("a quoted commit heredoc allows; an expanding form still asks", () => {
