@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadRegistry, resolveTheme, type Registry } from "../shared/context/context.ts";
 import { readTheme, validKiroHome } from "./scripts/paths.ts";
 import { option } from "../shared/argv.ts";
+import { COMPANION_EXTRA, RISKY_GLOBS, SHARED_READS } from "./rules.ts";
 
 /** The minimum Kiro CLI version with PermissionRequest and the compaction hooks. */
 export const MIN_VERSION: [number, number, number] = [3, 4, 0];
@@ -186,29 +187,11 @@ function nodeCommand(payload: string, script: string, args: string[]): string {
 
 /** The secret paths no adapter tool may read. */
 export const SECRET_PATHS = ["**/.env", "**/.env.*", "**/.ssh/**", "**/.aws/**", "**/*.pem", "**/id_rsa*", "**/.netrc"];
-/** The read-only commands both agents may run silently. */
-export const READ_COMMANDS = ["git status", "git diff*", "git log*", "git show*", "git rev-parse*", "git ls-files*", "ls *", "pwd"];
-/** The test commands both agents may run silently. */
-export const TEST_COMMANDS = [
-	"npm test",
-	"npm test *",
-	"npm run *",
-	"node --test*",
-	"node --experimental-strip-types --test *",
-	"npx tsc *",
-	"npx shellcheck *",
-];
 /**
  * The reviewer's test commands. It keeps `npm test` and the two checks, but not
  * `npm run *`: an arbitrary project script could write.
  */
 export const REVIEWER_COMMANDS = ["npm test", "npm test *", "npm run lint", "npm run typecheck", "node --test*", "node --experimental-strip-types --test *", "npx tsc *", "npx shellcheck *"];
-/**
- * The companion runs the adapter scripts (`review.ts`, `retro.ts`, `session-log.ts`)
- * through node, and a project script is the same trust as the write access it
- * already has. The reviewer keeps the narrower test commands.
- */
-export const SCRIPT_COMMANDS = ["node *"];
 /**
  * The game-development tools the companion may run silently: the Unity CLI and Hub,
  * a Unity Editor installed by the Hub (batchmode builds and tests), and Blender
@@ -218,19 +201,22 @@ export function toolCommands(home: string): string[] {
 	return ["unity *", "unityhub *", `${home}/Unity/Hub/Editor/*/Editor/Unity *`, `${home}/opt/blender-*/blender *`];
 }
 
-/** The companion's capability rules. */
-export function companionRules(payload: string, kiroHome: string, home: string = homedir()): unknown[] {
-	const agents = join(kiroHome, "agents");
-	const skills = join(kiroHome, "skills");
+/**
+ * The companion's capability rules (issue #46). It reads and writes the
+ * project, the notes, the Kiro home (its own agent files and payload included,
+ * by the owner's choice), and `/tmp`; it may start any sub-agent; a risky form
+ * of an everyday command asks.
+ */
+export function companionRules(payload: string, home: string = homedir()): unknown[] {
 	return [
-		// Denies first, so a first-match engine and a deny-overrides engine agree.
+		// Denies and asks first, so a first-match engine and a deny-overrides engine agree.
 		{ capability: "fs_read", match: SECRET_PATHS, effect: "deny" },
-		{ capability: "fs_write", match: [`${payload}/**`, `${agents}/ca-*`, `${skills}/**`, `${kiroHome}/settings/**`], effect: "deny" },
-		{ capability: "fs_read", match: ["./**", "~/agent-notes/**", `${payload}/**`], effect: "allow" },
-		{ capability: "fs_write", match: ["./**", "~/agent-notes/**"], effect: "allow" },
+		{ capability: "shell", match: RISKY_GLOBS, effect: "ask" },
+		{ capability: "fs_read", match: ["./**", "~/agent-notes/**", `${payload}/**`, "~/.kiro/**", "/tmp/**"], effect: "allow" },
+		{ capability: "fs_write", match: ["./**", "~/agent-notes/**", "~/.kiro/**", "/tmp/**"], effect: "allow" },
 		{ capability: "skill", match: ["*"], effect: "allow" },
-		{ capability: "subagent", match: ["ca-reviewer"], effect: "allow" },
-		{ capability: "shell", match: [...READ_COMMANDS, ...TEST_COMMANDS, ...SCRIPT_COMMANDS, ...toolCommands(home)], effect: "allow" },
+		{ capability: "subagent", match: ["*"], effect: "allow" },
+		{ capability: "shell", match: [...SHARED_READS, ...COMPANION_EXTRA, ...toolCommands(home)], effect: "allow" },
 	];
 }
 
@@ -241,7 +227,7 @@ export function reviewerRules(payload: string): unknown[] {
 		{ capability: "fs_read", match: SECRET_PATHS, effect: "deny" },
 		{ capability: "fs_read", match: ["./**", "~/agent-notes/**", `${payload}/**`], effect: "allow" },
 		{ capability: "skill", match: ["*"], effect: "allow" },
-		{ capability: "shell", match: [...READ_COMMANDS, ...REVIEWER_COMMANDS], effect: "allow" },
+		{ capability: "shell", match: [...SHARED_READS, ...REVIEWER_COMMANDS], effect: "allow" },
 	];
 }
 
@@ -309,9 +295,9 @@ export function companionAgent(plan: Plan, registry: Registry, kiroCli: string):
 		// Kiro rejects an absolute `file://` prompt, so the body is inlined.
 		prompt: readFileSync(join(plan.payload, "content", "professions", "companion.md"), "utf8"),
 		...(entry?.welcomeMessage ? { welcomeMessage: entry.welcomeMessage } : {}),
-		tools: ["read", "write", "shell", "web", "subagent/ca-reviewer"],
+		tools: ["read", "write", "shell", "web", "subagent"],
 		resources: plan.skillNames.map((name) => `skill://${join(plan.kiroHome, "skills", name, "SKILL.md")}`),
-		permissions: { rules: companionRules(plan.payload, plan.kiroHome) },
+		permissions: { rules: companionRules(plan.payload) },
 		hooks: companionHooks(plan.payload, plan.kiroHome, kiroCli),
 	};
 }
