@@ -237,7 +237,7 @@ describe("kiro install: the companion permission set", () => {
 
 	test("the risky forms ask and the everyday commands are allowed", () => {
 		const ask = matches("shell", "ask");
-		for (const glob of ["*sed *-i*", "*find *-exec*", "*node -e*", "*xargs *rm *", "curl *-d*", "* curl *-d*", "*git reflog expire*", "*kubectl describe*secret*"]) {
+		for (const glob of ["*sed *-i*", "*find *-exec*", "*node -e*", "*node -pe*", "*xargs *rm *", "curl *-d*", "* curl *-d*", "curl *--json*", "curl *-K*", "curl *--config*", "*git reflog expire*", "*kubectl describe*secret*"]) {
 			assert.ok(ask.includes(glob), glob);
 		}
 		const allow = matches("shell", "allow");

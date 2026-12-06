@@ -241,7 +241,11 @@ and `subagent`; an unmatched call is `ask`.
   `chown`, `dd`, `git`, or `kubectl`, a `curl` upload, body, method, or file
   output, `git reflog expire` / `delete`, and a `kubectl` secret read. The
   globs match text, so a harmless command can match too
-  (`curl https://x/api-docs` matches `curl *-d*`); that costs a prompt.
+  (`curl https://x/api-docs` matches `curl *-d*`); that costs a prompt. A form
+  the globs miss runs under the broad `allow` of its program, because the
+  gate hook runs only when the policy would prompt.
+- `cp *`, `mkdir *`, `tee *`, `echo *`, and `cat *` carry no path limit, so a
+  shell write or a redirect can land outside the `fs_write` paths.
 - Both agents deny secret paths: `**/.env`, `**/.env.*`, `**/.ssh/**`,
   `**/.aws/**`, `**/*.pem`, `**/id_rsa*`, `**/.netrc`.
 - The reviewer denies every `fs_write`; it runs the pure reads and the narrow

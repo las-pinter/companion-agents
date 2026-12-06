@@ -10,11 +10,11 @@
  *   sed    an in-place flag (-i, --in-place, a cluster such as -Ei), or a
  *          script whose `s` command carries the `e` or `w` flag
  *   awk    a program that calls system(), reads with getline, or prints into
- *          a file or a pipe (`> "f"`, `| "cmd"`)
- *   node   -e, --eval, -p, --print
+ *          a file or a pipe (`print > $1`, `print | "cmd"`)
+ *   node   -e, --eval, -p, --print, and a short cluster such as -pe
  *   xargs  running rm, mv, sh, bash, kill, chmod, chown, dd, git, or kubectl
- *   curl   an upload, a request body, a method, or a file output
- *          (-T, -d, -F, -X, -o, -O and their long forms, --json)
+ *   curl   an upload, a request body, a method, a file output, or a config
+ *          file (-T, -d, -F, -X, -o, -O, -K and their long forms, --json)
  *   git    reflog expire, reflog delete
  *   kubectl  reading a secret: `get` with an output format, or `describe`
  *
@@ -32,11 +32,15 @@ import { gitSubcommand, PREFIX_COMMANDS, PREFIX_VALUE_OPTIONS, SHELLS } from "./
 const MAX_DEPTH = 4;
 const FIND_RISKY = /^-(exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)$/;
 const AWK_NAMES = new Set(["awk", "gawk", "mawk", "nawk"]);
-const AWK_RISKY = /\bsystem\s*\(|\bgetline\b|>\s*"|\|\s*"/;
-const NODE_RISKY = new Set(["-e", "--eval", "-p", "--print"]);
+/** `system(`, `getline`, or a `print` / `printf` into a file or a pipe, quoted target or not. */
+const AWK_RISKY = /\bsystem\s*\(|\bgetline\b|\bprintf?\b[^;}]*(>|\|)/;
+const NODE_RISKY = new Set(["--eval", "--print"]);
+/** A short-flag word that holds `e` or `p`: `-e`, `-p`, `-pe`. */
+const NODE_SHORT_RISKY = /^-[^-]*[ep]/;
 const XARGS_RISKY = new Set(["rm", "mv", "sh", "bash", "kill", "chmod", "chown", "dd", "git", "kubectl"]);
-const CURL_SHORT_RISKY = /[TdFXoO]/;
-const CURL_LONG_RISKY = ["--upload-file", "--data", "--form", "--request", "--output", "--remote-name", "--json"];
+/** `-K` / `--config` reads options, a body or an output included, from a file. */
+const CURL_SHORT_RISKY = /[TdFXoOK]/;
+const CURL_LONG_RISKY = ["--upload-file", "--data", "--form", "--request", "--output", "--remote-name", "--json", "--config"];
 const KUBECTL_VALUE_OPTIONS = new Set(["-n", "--namespace", "--context", "--kubeconfig", "--cluster", "--user", "-s", "--server", "--as"]);
 
 /** True when a sed script word is an `s` command with the `e` or `w` flag. */
@@ -75,7 +79,7 @@ function commandForm(command: string, args: string[]): string | null {
 		return args.some((arg) => !arg.startsWith("-") && AWK_RISKY.test(arg)) ? "awk system, getline, or file output" : null;
 	}
 	if (command === "node") {
-		const hit = args.find((arg) => NODE_RISKY.has(longName(arg)));
+		const hit = args.find((arg) => NODE_RISKY.has(longName(arg)) || NODE_SHORT_RISKY.test(arg));
 		return hit ? `node ${longName(hit)}` : null;
 	}
 	if (command === "curl") {

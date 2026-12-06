@@ -7,6 +7,11 @@
  * gate (`scripts/gate.ts`) reads the same risky forms by words through the
  * shared classifier and never allows one, so the ask reaches the owner.
  *
+ * The PermissionRequest hook runs only when the policy would prompt, so a risky
+ * form these globs miss runs under the broad `allow` of its program (`sed *`,
+ * `node *`, `curl *`) and the shared classifier never sees it. The globs are a
+ * text approximation of `platforms/shared/shell/danger.ts`, not a copy.
+ *
  * A machine-specific allow (a cluster context, a namespace) belongs in the
  * owner's `~/.kiro/settings/permissions.yaml`, not here.
  */
@@ -40,6 +45,10 @@ export const RISKY_GLOBS = [
 	"*node --eval*",
 	"*node -p*",
 	"*node --print*",
+	// A short-flag cluster (`node -pe`); a broader `node -*e*` would also catch
+	// `node --experimental-strip-types`, which runs the adapter scripts.
+	"*node -pe*",
+	"*node -ep*",
 	"*xargs *rm *",
 	"*xargs *mv *",
 	"*xargs *sh *",
@@ -50,7 +59,7 @@ export const RISKY_GLOBS = [
 	"*xargs *dd *",
 	"*xargs *git *",
 	"*xargs *kubectl *",
-	...["-T", "--upload-file", "-d", "--data", "-F", "--form", "-X", "--request", "-o", "-O", "--output", "--remote-name"].flatMap((flag) => [
+	...["-T", "--upload-file", "-d", "--data", "-F", "--form", "-X", "--request", "-o", "-O", "--output", "--remote-name", "--json", "-K", "--config"].flatMap((flag) => [
 		`curl *${flag}*`,
 		`* curl *${flag}*`,
 	]),

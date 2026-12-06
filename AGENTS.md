@@ -90,8 +90,8 @@ The doctrine lives in three places:
   `ca-reviewer`. A `PermissionRequest` hook allows git work (a commit, a plain
   push, `gh pr create`); anything else, a risky form included, returns no
   decision, so Kiro's native prompt asks. The `ca-companion` profile
-  (`platforms/kiro/install.ts`, lists in `platforms/kiro/rules.ts`) carries the
-  same risky forms as `ask` globs. A PreToolUse hook denies the reviewer every
+  (`platforms/kiro/install.ts`, lists in `platforms/kiro/rules.ts`) carries a
+  text approximation of the same risky forms as `ask` globs. A PreToolUse hook denies the reviewer every
   shell write and risky form the gate can see and every command that writes
   history or publishes; reading git history is allowed.
 
@@ -104,13 +104,20 @@ details.
 Accepted risks: `rebase --exec` and `rebase -i` are allowed. `git -C` to
 another repository is allowed on all three adapters, and the hooks and config
 of that repository run. A plain push and `gh pr create` run with no prompt, so
-an unreviewed commit can reach a remote branch; branch protection guards
-`main`. In Claude Code auto mode a hook `ask` shows no panel, so the companion
+an unreviewed commit can reach any remote branch, `main` included through a
+refspec (`git push origin dev:main`); only server-side branch protection
+guards `main`. In Claude Code auto mode a hook `ask` shows no panel, so the companion
 gets the owner's word in chat before a force push or a ref deletion. The Kiro
 companion may read and write all of `~/.kiro`, its own agent files, hooks, and
 payload included (owner choice); `./install.sh --kiro` renders them again. The
 Kiro risky-form globs match text, so they also catch harmless commands
-(`curl https://x/api-docs` matches `curl *-d*`); that costs a prompt. The
+(`curl https://x/api-docs` matches `curl *-d*`); that costs a prompt. They
+can also miss a form the shared classifier reads (an odd quoting, a flag
+cluster), and Kiro then runs it under the broad `allow` of its program (`sed
+*`, `node *`, `curl *`) without calling the gate hook. The Kiro companion's
+`cp *`, `mkdir *`, `tee *`, `echo *`, and `cat *` allows carry no path limit,
+so a shell write or a redirect can land outside the `fs_write` paths (the
+issue #46 set, by owner choice). The
 additional working directories come from the settings files
 (`permissions.additionalDirectories`), because a hook input carries only
 `cwd`; a repository-controlled `.claude/settings.json` can therefore add a
