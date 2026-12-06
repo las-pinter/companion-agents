@@ -37,7 +37,7 @@ of `content/` names no harness.
   - `notes/` — the notes tree, the startup read list, the session-log paths, and
     the session-log safety-net material.
   - `compaction/` — the reload manifest.
-  - `review/` — the change, the brief, the verdict, and the commit gate.
+  - `review/` — the change, the brief, and the verdict.
   - `retro/` — the session facts, the elapsed-time split, and the retro
     instruction.
   - `context/` — the prompt sections built from `content/`; each adapter adds
@@ -72,7 +72,7 @@ user enabled (MCP, other extensions) stay enabled.
 | --- | --- |
 | `session_start` | Resolve the profile, the theme, and the notes folder; set the tools; load the policy; show the footer. A bad theme or an unreadable policy refuses the agent and says why. |
 | `before_agent_start` | Set the `profession`, `persona`, and `platform` prompt sections (Pi diffs them, so the cached prefix survives), and send the read list, naming the session id, as one message on the first run and after a compaction. |
-| `tool_call` | The gate. Allow, ask with `ctx.ui.select`, or block. A deny from the hook wins; there is no second permission system under it. An allowed `git commit` of an unreviewed, non-trivial change asks first. A commit chain whose other parts are inert (a session cd, a read, a formatter, a pipe filter, a quoted commit heredoc) passes for the companion; Pi's local-shell allowance is unchanged, so the cd rule adds no ask here. |
+| `tool_call` | The gate. Allow, ask with `ctx.ui.select`, or block. A deny from the hook wins; there is no second permission system under it. A commit, a plain push, and `gh pr create` run with no review check; a force push, a ref deletion, another `gh pr` / `release` / `run` write, and a risky form (`sed -i`, `node -e`, a `curl` upload, ...) ask. A commit chain whose other parts are inert (a session cd, a read, a formatter, a pipe filter, a quoted commit heredoc) passes for the companion; Pi's local-shell allowance is unchanged, so the cd rule adds no ask here. |
 | `session_before_compact` | Build the reload manifest from the branch and save it, then let Pi summarize with the manifest's focus. |
 | `session_compact` | Record the compaction, fold the task log at its cap into `<name>.history.md`, and send the reload list at once: steered mid-run, stored when idle. |
 | `session_shutdown` | On `quit`, start the detached session-log writer when the session has no entry. |
@@ -123,24 +123,15 @@ code without the author's reasoning.
 - The child gets **600 seconds** (`REVIEWER_TIMEOUT_MS`). A killed child, a
   non-zero exit, or a clean exit with no text is reported as a failure line
   (`reviewerFailure`), so a silent child can never arrive as an empty review.
-- The verdict is read from the reviewer's `## Verdict` line and **stored against
-  the key of the exact change** (a session entry, restored on reload), so a
-  review covers what it reviewed and nothing else. An untracked file edited
-  after its review changes the key. A review with a named ref, range, or path
-  scope names no key: it did not see the whole working tree, so it does not
-  unlock a commit.
-
-**The commit gate.** When the companion runs a `git commit` that policy allows,
-the extension reads the change and asks unless the change is trivial (at most
-two files and forty changed lines) or an `Approve` covers that exact key. The
-dialog offers: run the review now, commit anyway, stop asking for this session,
-or cancel. When the change cannot be read, the gate asks rather than allowing
-silently.
+- The verdict is read from the reviewer's `## Verdict` line and recorded as a
+  session entry with the key of the exact change, for the retro. A review with
+  a named ref, range, or path scope names no key. No gate reads the verdict:
+  the companion commits without a prompt.
 
 ## Collapsed output
 
 Every companion-agents surface prints one line in the transcript: the review tool
-result, the `/review` notice, the commit-gate message, `/permissions`, `/retro`,
+result, the `/review` notice, `/permissions`, `/retro`,
 `/visualize`, the `session-log` tool result, and the read and reload lists.
 `scripts/summary.ts` builds each line from the text the surface already prints,
 and the renderers in the extension return it; `ctrl+o` (`app.tools.expand`)
@@ -234,8 +225,9 @@ hit wins:
 3. **Session grants** — the rules added from an ask with "Always this
    session".
 4. **Doctrine** — the built-in default for the profile: the companion runs git
-   commands, asks on a publish, and writes inside the project and the
-   notes; the reviewer is read-only.
+   commands, a plain push, and `gh pr create`, asks on a force push, a ref
+   deletion, another publish, or a risky form, and writes inside the project
+   and the notes; the reviewer is read-only and is denied the risky forms.
 
 A shell redirect is a write: `> out.log` inside the project is allowed, `>
 ~/.bashrc` is denied, and a redirect into a gate file is denied by the floor.

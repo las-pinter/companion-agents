@@ -62,8 +62,8 @@ review.
 - 🔍 **Independent review** — a read-only reviewer in a separate context.
 - 📜 **Remembers** — project notes, task notes, and session logs on disk that
   survive compaction and new sessions.
-- 🛡️ **Asks before it publishes** — commits run freely; a push, a pull request,
-  or a release asks you.
+- 🛡️ **Asks before it rewrites** — commits, pushes, and new pull requests run
+  freely; a force push, a deleted remote branch, a merge, or a release asks you.
 
 ## 🚀 Quick start
 
@@ -129,9 +129,10 @@ does three things:
 
 - sets auto-compaction to start at 40% of the context window;
 - gives Claude Code access to `~/agent-notes`, where the notes and session logs live;
-- asks before `git push` and the write actions of `gh pr`, `gh run`, and
+- asks before the write actions of `gh pr` (except `create`), `gh run`, and
   `gh release`; their read actions (`view`, `list` / `ls`, `status`, `diff`,
-  `checks`, `search`) pass.
+  `checks`, `search`) pass. It removes the `git push`, `gh pr create`, and
+  `gh pr new` asks an earlier version added.
 
 Start the companion:
 
@@ -212,13 +213,15 @@ kiro-cli --agent ca-companion
   replaces it.
 - Update with `git pull` and `./install.sh --kiro`.
 
-The native Kiro rules let the companion run the read-only git commands, the
-test commands, and any `node` command (the adapter scripts run through node);
-the gate allows a plain git command, and a publish or a git command mixed with
-other work asks. An unreviewed
-non-trivial commit, a push, or a pull request shows Kiro's own permission
-prompt; a change of at most two files and forty changed lines counts as
-trivial. The automatic session log needs an interactive exit; a headless run
+The native Kiro rules let the companion read and write the project, the
+notes, `~/.kiro`, and `/tmp`, start any sub-agent, and run the everyday read,
+text, test, `node`, `kubectl` read, and `jira` read commands; their risky forms
+(`sed -i`, `find -exec`, `node -e`, a `curl` upload, a `kubectl` secret read,
+...) ask. The gate allows a commit, a plain push, and `gh pr create`; a force
+push, a merge, a release, or a git command mixed with other work shows Kiro's
+own permission prompt. Put a machine-specific rule (a cluster context, a
+namespace) in `~/.kiro/settings/permissions.yaml`. The automatic session log
+needs an interactive exit; a headless run
 gets none, so run the wrap-up skill there. The
 [Kiro adapter docs](platforms/kiro/README.md) hold the hook and gate details.
 
@@ -243,11 +246,11 @@ repository the companion follows your commit form, or asks before the first comm
 - **Review.** Before a non-trivial commit, the companion runs a read-only
   reviewer in a separate context: the review skill on Claude Code
   (`/companion-agents:review`) and Kiro CLI, `/review` or the `review` tool on
-  Pi. The reviewer cannot edit files or run shell writes. On Pi and Kiro CLI, a
-  commit of an unreviewed non-trivial change asks first; Claude Code has no
-  such commit gate.
-- **Commits.** The companion commits finished tasks without a prompt. A push, a
-  pull request, or a release always asks you.
+  Pi. The reviewer cannot edit files or run shell writes. No gate checks the
+  verdict; the companion commits a non-trivial change after an `Approve`.
+- **Commits.** The companion commits finished tasks, pushes, and opens pull
+  requests without a prompt. A force push, a deleted remote branch, a merge,
+  or a release always asks you.
 - **Compaction.** Before a compaction, the adapter records the skills the
   session used, the task notes, and the pinned documents. After it, the
   companion reloads them before it continues — so the plan, the skills, and the

@@ -49,11 +49,14 @@ and you change it as soon as the facts change.
    ends without a verdict is incomplete; report it that way. When your
    platform note names a stall guard for the review, follow it. Fix the
    findings in one batch; the **code-review-checklist** skill owns the severity map and the
-   re-review rule.
+   re-review rule. No gate checks the verdict: commit a non-trivial change
+   only after an `Approve`, or with the owner's word.
 7. **Commit** each finished task. The repository's own rules set the commit
-   form; when it has none, ask the owner before the first commit. Run
-   **commit-hygiene** before a push or a pull request. A push, a pull request,
-   and a release always ask the owner.
+   form; when it has none, ask the owner before the first commit. A commit, a
+   plain push, and opening a pull request run without a prompt. Run
+   **commit-hygiene** before a push or a pull request. A force push, a deleted
+   remote branch, a merge, and a release ask the owner: get the owner's word
+   in chat before you run one, because some permission modes show no prompt.
 8. **Wrap up** with the **wrap-up** skill when the owner ends the session or
    asks for it, and after a large piece of work: it writes this session's
    session log and closes the task notes.

@@ -49,15 +49,18 @@ prefix `ai:`. The reviewer never commits.
 The doctrine lives in three places:
 
 - The settings snippet `platforms/claude/settings/recommended.json`, which
-  `install.sh` merges into the user settings: `git push` and the write actions
-  of `gh pr`, `gh run`, and `gh release` ask. Their read actions (`view`,
-  `list` / `ls`, `status`, `diff`, `checks`, `search`) pass.
+  `install.sh` merges into the user settings: the write actions of `gh pr`
+  (except `create` / `new`), `gh run`, and `gh release` ask. Their read
+  actions (`view`, `list` / `ls`, `status`, `diff`, `checks`, `search`) pass.
+  `install.sh` removes the retired `git push`, `gh pr create`, and
+  `gh pr new` asks from an existing settings file.
 - The PreToolUse hook `platforms/claude/scripts/doctrine.ts`, for the
   companion-agents agents. The command classification it uses lives in
   `platforms/shared/shell/` and is shared with the Pi gate
   (`platforms/pi/scripts/policy.ts`) and the Kiro gate, so the adapters cannot
-  drift apart. The companion runs any git command with no prompt when every
-  other part of the command is inert: a `cd` into the session working
+  drift apart. The companion runs any git command, a plain `git push`, and
+  `gh pr create` / `gh pr new` with no prompt when every other part of the
+  command is inert: a `cd` into the session working
   directory or an additional working directory (the recommended settings list
   the notes folder as one); a plain read-only git command (`status`,
   `diff`, `log`, `show`, and the other local read verbs; `grep`, `cat-file`,
@@ -66,29 +69,48 @@ The doctrine lives in three places:
   (`cargo fmt`, `rustfmt`, `ruff format`, `black`, `prettier --write`,
   `gofmt -w`); a `grep`, `head`, `tail`, `wc`, `sort`, or `uniq` filter that
   reads a pipe with no file argument; or a quoted heredoc or single-quoted
-  here-string that only feeds `git commit -F -`. A push, a `gh pr` / `run` /
-  `release` write, a `git -c` override, an unknown git global option, an upload-pack
+  here-string that only feeds `git commit -F -`. A force push or a ref
+  deletion (`-f`, `--force-with-lease`, `--force-if-includes`, a `+ref`
+  refspec, `--delete`, a `:ref` refspec, `--mirror`, `--prune`), any other
+  `gh pr` / `run` / `release` write, a `git -c` override, an unknown git
+  global option, an upload-pack
   or transport helper URL, a merge strategy, a git verb that runs another
   program, writes config, or reaches a remote, and any wrapped or substituted
   command ask, and so does a history command with an output redirect to a
-  file. A `tee`, an output redirect on any other command, or a `cd` outside
+  file. A risky form of an everyday command (`platforms/shared/shell/danger.ts`:
+  `find -exec`, `sed -i`, `awk` `system()`, `node -e`, `xargs rm`, a `curl`
+  upload or output, `git reflog expire`, a `kubectl` secret read) asks too. A
+  `tee`, an output redirect on any other command, or a `cd` outside
   those directories removes the allowance, so Claude Code's own flow decides.
   Every other plugin agent is denied all of these and every shell write the
   hook can see.
+- The Pi gate `platforms/pi/scripts/policy.ts` gives the same verdicts from
+  the same classification, with its own floors and policy files.
 - The Kiro gate `platforms/kiro/scripts/gate.ts`, for `ca-companion` and
-  `ca-reviewer`. A `PermissionRequest` hook allows a git command and
-  a reviewed or trivial commit; anything else returns no decision, so Kiro's
-  native prompt asks. A PreToolUse hook denies the reviewer every shell write
-  the gate can see and every command that writes history or publishes; reading
-  git history is allowed.
+  `ca-reviewer`. A `PermissionRequest` hook allows git work (a commit, a plain
+  push, `gh pr create`); anything else, a risky form included, returns no
+  decision, so Kiro's native prompt asks. The `ca-companion` profile
+  (`platforms/kiro/install.ts`, lists in `platforms/kiro/rules.ts`) carries the
+  same risky forms as `ask` globs. A PreToolUse hook denies the reviewer every
+  shell write and risky form the gate can see and every command that writes
+  history or publishes; reading git history is allowed.
+
+No gate reads a review verdict. The companion profession requires an
+`Approve` before a non-trivial commit; nothing enforces it.
 
 `platforms/claude/README.md` and `platforms/kiro/README.md` hold the hook
 details.
 
 Accepted risks: `rebase --exec` and `rebase -i` are allowed. `git -C` to
-another repository is allowed on Claude Code and Pi, and the hooks and config
-of that repository run; the Kiro gate asks for a commit that names another
-repository, because it reads the change in the session's directory. The
+another repository is allowed on all three adapters, and the hooks and config
+of that repository run. A plain push and `gh pr create` run with no prompt, so
+an unreviewed commit can reach a remote branch; branch protection guards
+`main`. In Claude Code auto mode a hook `ask` shows no panel, so the companion
+gets the owner's word in chat before a force push or a ref deletion. The Kiro
+companion may read and write all of `~/.kiro`, its own agent files, hooks, and
+payload included (owner choice); `./install.sh --kiro` renders them again. The
+Kiro risky-form globs match text, so they also catch harmless commands
+(`curl https://x/api-docs` matches `curl *-d*`); that costs a prompt. The
 additional working directories come from the settings files
 (`permissions.additionalDirectories`), because a hook input carries only
 `cwd`; a repository-controlled `.claude/settings.json` can therefore add a
@@ -109,10 +131,10 @@ relies on Claude Code's own flow. The hook reads the word after the
 sub-command as the action, so a flag there also makes a read ask
 (`gh pr -R o/r view 1`); it fails safe.
 `gh workflow run` and `gh api` carry no gate entry by owner choice, so Claude
-Code's own permission flow decides them. The Kiro companion may run a `node`
-script, so a determined companion can write the review store; the gate ignores
-a record with no sub-session, but it guards against mistakes, not against the
-agent itself.
+Code's own permission flow decides them. The risky-form classifier does not
+read a `$(...)` or backtick substitution body, so a risky form inside one gets
+the verdict of its gate class alone: on Claude Code a write there is left to
+Claude Code's own flow, and the Pi companion runs it.
 
 ## Adding content
 
