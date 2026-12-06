@@ -4,18 +4,22 @@
   },
   "permissions": {
     "additionalDirectories": ["~/agent-notes"],
-    "allow": ["Read(~/agent-notes/**)", "Edit(~/agent-notes/**)"],
+    "allow": [
+      "Read(~/agent-notes/**)",
+      "Edit(~/agent-notes/**)",
+      "Bash(unity:*)",
+      "Bash(unityhub:*)",
+      "Bash(~/Unity/Hub/Editor/*/Editor/Unity:*)",
+      "Bash(~/opt/blender-*/blender:*)"
+    ],
     "ask": [
-      "Bash(git push:*)",
       "Bash(gh pr checkout:*)",
       "Bash(gh pr co:*)",
       "Bash(gh pr close:*)",
       "Bash(gh pr comment:*)",
-      "Bash(gh pr create:*)",
       "Bash(gh pr edit:*)",
       "Bash(gh pr lock:*)",
       "Bash(gh pr merge:*)",
-      "Bash(gh pr new:*)",
       "Bash(gh pr ready:*)",
       "Bash(gh pr reopen:*)",
       "Bash(gh pr revert:*)",

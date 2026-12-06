@@ -9,8 +9,8 @@
 # Claude Code: merges the recommended settings snippet
 # (platforms/claude/settings/recommended.json) into the user settings. The merge
 # keeps every existing key: env keys from the snippet are set, permission lists
-# gain the missing entries. A leading "~/" in additionalDirectories becomes the
-# home folder. The old file is kept as settings.json.bak-<timestamp>. The target
+# gain the missing entries. A leading "~/" in additionalDirectories, and in a
+# Bash allow rule's command path, becomes the home folder. The old file is kept as settings.json.bak-<timestamp>. The target
 # is $CLAUDE_CONFIG_DIR/settings.json, else ~/.claude/settings.json. Needs jq.
 #
 # Kiro CLI: copies a self-contained payload into <kiro home>/companion-agents/,
@@ -177,16 +177,17 @@ install_claude() {
     local merged
     # Rules an earlier snippet added and the current one dropped: the merge
     # only adds, so without this a retired ask keeps prompting after an update.
-    local retired='["Bash(gh pr:*)", "Bash(gh run:*)", "Bash(gh release:*)"]'
+    local retired='["Bash(gh pr:*)", "Bash(gh run:*)", "Bash(gh release:*)", "Bash(git push:*)", "Bash(gh pr create:*)", "Bash(gh pr new:*)"]'
     merged="$(jq -n --argjson cur "$current" --slurpfile snip "$SNIPPET" --arg home "$HOME" --argjson retired "$retired" '
         def union($a; $b): ($a // []) + [($b // [])[] | select(. as $x | ($a // []) | index($x) | not)];
         ($snip[0]) as $s
         | ($s.permissions.additionalDirectories // [] | map(if startswith("~/") then $home + .[1:] else . end)) as $dirs
+        | ($s.permissions.allow // [] | map(if startswith("Bash(~/") then "Bash(" + $home + .[6:] else . end)) as $allow
         | $cur
         | .env = ((.env // {}) + ($s.env // {}))
         | .permissions = (.permissions // {})
         | .permissions.additionalDirectories = union(.permissions.additionalDirectories; $dirs)
-        | .permissions.allow = union(.permissions.allow; $s.permissions.allow)
+        | .permissions.allow = union(.permissions.allow; $allow)
         | .permissions.ask = (union(.permissions.ask; $s.permissions.ask) | map(select(. as $x | $retired | index($x) | not)))
     ')"
 

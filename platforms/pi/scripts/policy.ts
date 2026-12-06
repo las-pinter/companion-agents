@@ -11,9 +11,11 @@
  *   2. rules       your policy files, project then user, file order, first
  *                  match wins
  *   3. grants      the rules you added from an ask in this session
- *   4. doctrine    the built-in defaults for the profile: git history is
- *                  allowed for the companion, publish asks, the reviewer is
- *                  read-only, writes stay inside the project and the notes
+ *   4. doctrine    the built-in defaults for the profile: git history, a plain
+ *                  push, and `gh pr create` are allowed for the companion;
+ *                  publish and a risky form (sed -i, node -e, curl -d, ...)
+ *                  ask; the reviewer is read-only; writes stay inside the
+ *                  project and the notes
  *
  * Candidate strings a rule or floor sees:
  *   bash  every unwrapped segment (so `cd x && git push` matches `^git push`),
@@ -32,6 +34,7 @@ import { commandCandidates, commandSegments, dataHeredocHeader, gateCommand, she
 import type { Profile } from "./profile.ts";
 import { expandHome, insideDir, realOrResolved } from "../../shared/paths.ts";
 import { redirectTargets } from "../../shared/shell/scan.ts";
+import { riskyForm } from "../../shared/shell/danger.ts";
 
 export type Verdict = "allow" | "ask" | "deny";
 export type RuleScope = "user" | "project";
@@ -270,7 +273,7 @@ export function matchGrant(
 
 /** The doctrine reason for one gate, per verdict. */
 function gateReason(hit: Hit): string {
-	if (hit === "publish") return "publishing (push, pr, release, run, or a program-running git verb) needs your approval";
+	if (hit === "publish") return "publishing (a force push or ref deletion, a pr / release / run write, or a program-running git verb) needs your approval";
 	if (hit === "history") return "a git command runs without a prompt";
 	if (hit === "write") return "a shell write is allowed for a writable agent";
 	return "a command outside the gates";
@@ -323,7 +326,11 @@ export function doctrineDecision(profile: Profile, tool: string, input: Record<s
 	if (tool === "bash") {
 		const command = typeof input.command === "string" ? input.command : "";
 		const hits = gateCommand(command);
+		const risky = riskyForm(command);
 		if (!profile.writable) {
+			if (risky !== null) {
+				return { verdict: "deny", reason: `this agent is read-only: ${risky} can change files, run code, or send data`, source: "doctrine", matched: command };
+			}
 			const gated = hits.filter((hit) => hit !== UNGATED && hit !== SUPPORT);
 			if (gated.length > 0) {
 				return {
@@ -369,6 +376,9 @@ export function doctrineDecision(profile: Profile, tool: string, input: Record<s
 		}
 		if (hits.includes("publish")) {
 			return { verdict: "ask", reason: gateReason("publish"), source: "doctrine", matched: command };
+		}
+		if (risky !== null) {
+			return { verdict: "ask", reason: `${risky} can change files, run code, or send data, so it needs your approval`, source: "doctrine", matched: command };
 		}
 		if (hits.includes("history")) return { verdict: "allow", reason: gateReason("history"), source: "doctrine" };
 		return { verdict: "allow", reason: "no gate fired for this command", source: "doctrine" };

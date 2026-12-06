@@ -5,35 +5,30 @@
  * history / publish / write / support / ungated lives in
  * `platforms/shared/shell/gates.ts`, shared with the Claude and Pi adapters.
  *
- *   permission (companion)  PermissionRequest: return an allow decision for a
- *                           git command or a reviewed/trivial commit.
+ *   permission (companion)  PermissionRequest: return an allow decision for git
+ *                           work: a commit, a plain push, `gh pr create`.
  *                           Anything else returns no decision, so Kiro shows its
  *                           own prompt: an unmatched call is ask.
  *   pretool (reviewer)      PreToolUse: block every history, publish, or write
- *                           segment the gate can see. Reads pass.
+ *                           segment, and every risky form, the gate can see.
+ *                           Reads pass.
  *
  * A git command is allowed only when every segment is history or an inert
  * support part; one ungated segment next to it leaves the call to Kiro's
- * prompt, exactly like the Claude doctrine.
- *
- * The commit gate reads the same change key the review did. A trivial change,
- * or an `Approve` stored for that exact key, allows the commit silently; a
- * missing review, or one that asked for changes, falls through to Kiro's ask.
+ * prompt, exactly like the Claude doctrine. A risky form (`git reflog
+ * expire`, `sed -i`, ...) is never allowed here, so the agent's `ask` rule for
+ * it reaches the owner.
  */
 
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { resolve } from "node:path";
-import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { commitGate, isCommitCommand, isTrivial, type Verdict as ReviewVerdict } from "../../shared/review/review.ts";
-import { commandSegments, gateCommand, gitSubcommand, insideDir, shellWords, unwrapSegment, SUPPORT, UNGATED, type GateHit, type Hit } from "../../shared/shell/gates.ts";
+import { riskyForm } from "../../shared/shell/danger.ts";
+import { gateCommand, insideDir, SUPPORT, UNGATED, type GateHit, type Hit } from "../../shared/shell/gates.ts";
 import { projectDir } from "../../shared/notes/notes-paths.ts";
-import { changeKey } from "./change.ts";
-import { appendDecision, reviewFor } from "./state.ts";
+import { appendDecision } from "./state.ts";
 import { kiroHome as resolveKiroHome, stateDir as stateDirOf } from "./paths.ts";
 import { option } from "../../shared/argv.ts";
-import { expandHome } from "../../shared/paths.ts";
 
 export type AgentProfile = "companion" | "reviewer";
 export type Verdict = "allow" | "ask" | "deny";
@@ -43,9 +38,9 @@ export const HISTORY_DENY =
 	"only the companion writes git history or runs a gh pr / release / run write; suggest a commit instead";
 /** Why a publish command asks the owner. */
 export const PUBLISH_ASK =
-	"git push, a gh pr / release / run write, a git config override, or a wrapped git command needs your approval";
-/** Why a commit against another repository asks the owner. */
-export const OTHER_REPO_ASK = "a commit against another repository needs your approval";
+	"a force push or ref deletion, a gh pr / release / run write other than pr create, a git config override, or a wrapped git command needs your approval";
+/** Why a risky form of an everyday command asks the owner. */
+const riskyAsk = (form: string): string => `${form} can change files, run code, or send data, so it needs your approval`;
 /** Why a command that is not git work asks the owner. */
 export const UNGATED_ASK = "this command is not git work, so it needs your approval";
 /** Why a command that mixes gated and ungated segments asks. */
@@ -55,11 +50,9 @@ const MIXED_ASK = "this command mixes a history command with another segment, so
 export interface Decision {
 	verdict: Verdict;
 	reason: string;
-	/** The change key, for a commit decision. */
-	key?: string;
 }
 
-/** What the gate needs to decide a commit. */
+/** What the gate needs to decide a command. */
 export interface GateContext {
 	cwd: string;
 	stateDir: string;
@@ -75,63 +68,6 @@ function denyReason(hits: Hit[]): string {
 	if (hits.includes("publish")) return HISTORY_DENY;
 	if (hits.includes("history")) return HISTORY_DENY;
 	return "this agent is read-only: it may not change files or remote state from the shell";
-}
-
-/**
- * The git top-level of a directory, or null when it is not in a repository.
- */
-function gitTopLevel(dir: string): string | null {
-	const run = spawnSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", timeout: 2000 });
-	if (run.status !== 0) return null;
-	const top = (run.stdout ?? "").trim();
-	return top === "" ? null : resolve(top);
-}
-
-/**
- * True when a commit in the command runs in a different repository from the
- * session, or in none. The running directory is tracked across the segments,
- * so a trailing `cd` back into the session does not hide the commit's tree.
- */
-function commitOutsideRepo(command: string, cwd: string): boolean {
-	const here = gitTopLevel(cwd);
-	let dir = cwd;
-	for (const raw of commandSegments(command)) {
-		const words = shellWords(raw);
-		let i = 0;
-		while (words[i] === "cd") {
-			const target = words[i + 1] ?? "";
-			if (target === "") dir = homedir();
-			else if (target !== "-" && !/[$`*?[\]{}]/.test(target)) {
-				dir = resolve(dir, expandHome(target, homedir()));
-			}
-			if (words[i + 2] !== "&&") {
-				i += 2;
-				break;
-			}
-			i += 3;
-		}
-		if (words[i] !== "git" || gitSubcommand(words.slice(i + 1)).sub !== "commit") continue;
-		const there = gitTopLevel(dir);
-		if (here === null || there === null || here !== there) return true;
-	}
-	return false;
-}
-
-/**
- * True when a git command names another repository through a leading path
- * option. `git commit -C <ref>` reuses a message, not a repository, and must
- * not match.
- */
-function namesAnotherRepo(command: string): boolean {
-	for (const raw of commandSegments(command)) {
-		const words = shellWords(unwrapSegment(raw));
-		let i = 0;
-		if (words[i] === "sudo") i++;
-		while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i])) i++;
-		if (words[i] !== "git") continue;
-		if (gitSubcommand(words.slice(i + 1)).pathOption) return true;
-	}
-	return false;
 }
 
 /**
@@ -152,32 +88,22 @@ export function commandDecision(profile: AgentProfile, command: string, ctx: Gat
 	const raw = gateCommand(command, 0, { cwd: ctx.cwd, isSessionDir });
 	const hits = profile === "companion" ? raw.map((hit) => (hit === "write" ? UNGATED : hit)) : raw;
 	const gated = hits.filter((hit): hit is GateHit => hit !== UNGATED && hit !== SUPPORT);
+	const risky = riskyForm(command);
 
 	if (profile === "reviewer") {
 		if (gated.length > 0) return { verdict: "deny", reason: denyReason(gated) };
+		if (risky !== null) return { verdict: "deny", reason: `this agent is read-only: ${risky} can change files, run code, or send data` };
 		return { verdict: "allow", reason: "no gated segment" };
 	}
 
+	// A risky form asks even beside git work, so the `ask` rule it matches is
+	// never answered by this hook, and the owner sees which form it is.
+	if (risky !== null) return { verdict: "ask", reason: riskyAsk(risky) };
 	if (gated.includes("publish")) return { verdict: "ask", reason: PUBLISH_ASK };
 	if (gated.length === 0) return { verdict: "ask", reason: UNGATED_ASK };
 	const plainHistory = gated.every((hit) => hit === "history") && !hits.includes(UNGATED);
 	if (!plainHistory) return { verdict: "ask", reason: MIXED_ASK };
-
-	if (!isCommitCommand(command)) return { verdict: "allow", reason: "a git command" };
-
-	// The gate reads the change in the session's cwd. A commit aimed at another
-	// repository (a path option or a cd into one) would be judged against the
-	// wrong tree, so it asks.
-	if (namesAnotherRepo(command) || commitOutsideRepo(command, ctx.cwd)) {
-		return { verdict: "ask", reason: OTHER_REPO_ASK };
-	}
-
-	const { change, key } = changeKey(ctx.cwd);
-	const review = reviewFor(ctx.stateDir, key);
-	// The Stop hook writes the sub-session. A hand-written entry that omits it
-	// is ignored; one that sets it is indistinguishable from a real record.
-	const usable = review && review.subSession ? review : null;
-	return { ...commitGate({ trivial: isTrivial(change), reviewed: usable ? (usable.verdict as ReviewVerdict) : null }), key };
+	return { verdict: "allow", reason: "a git command" };
 }
 
 /** The decision for one hook event, with the event's guards applied. */

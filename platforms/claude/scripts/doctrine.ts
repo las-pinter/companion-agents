@@ -5,13 +5,15 @@
 // base permission rules. This hook adds what settings rules cannot express,
 // for the companion-agents agents (agent type `companion-agents:<name>`):
 //
-//   any local git command that is not a read and not a push
+//   any local git command that is not a read, a plain git push, and
+//   gh pr create / new
 //                     companion: allow when every other part is inert (a `cd`
 //                     into the session directory or an additional one, a
 //                     read-only git command, a project formatter, a pipe
 //                     filter, a quoted heredoc that feeds `git commit -F -`);
 //                     every other agent: deny
-//   git push, a gh pr / release / run write, any git global option outside
+//   a force push or a ref deletion, every other gh pr / release / run write,
+//   any git global option outside
 //   GIT_PLAIN_OPTIONS / GIT_PATH_OPTIONS (-c, --config-env, --exec-path,
 //   --attr-source, ...), git pull --upload-pack, a `::` transport URL, a merge
 //   strategy (-s, --strategy), a git verb that runs another program, writes
@@ -21,6 +23,10 @@
 //   verb outside the read list, a gh command that is not a read, or an
 //   output redirect to a file
 //                     companion: no decision; every other agent: deny
+//   a risky form of an everyday command (platforms/shared/shell/danger.ts:
+//   find -exec, sed -i, awk system, node -e, xargs rm, curl -d / -o,
+//   git reflog expire, kubectl secret reads)
+//                     companion: ask; every other agent: deny
 //
 // The reviewer is read-only: it has no Edit or Write tool (its agent file),
 // and this hook denies it every shell write it can see.
@@ -53,6 +59,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { riskyForm } from "../../shared/shell/danger.ts";
 import { gateCommand, insideDir, SUPPORT, UNGATED, type GateHit } from "../../shared/shell/gates.ts";
 import { sessionDirs } from "./session-dirs.ts";
 
@@ -94,9 +101,11 @@ const COMPANION_RULES: Record<Exclude<Gate, "write">, Verdict> = {
 
 const HISTORY_DENY = "only the companion writes git history or runs a gh pr / release / run write; suggest a commit instead";
 const PUBLISH_ASK =
-	"git push, a gh pr / release / run write, a git config override, an upload-pack or transport helper URL, a merge strategy, or a wrapped git command needs your approval";
+	"a force push or ref deletion, a gh pr / release / run write other than pr create, a git config override, an upload-pack or transport helper URL, a merge strategy, or a wrapped git command needs your approval";
 
 const HISTORY_ALLOW = "a git command runs without a prompt for the companion";
+/** Why a risky form of an everyday command asks. */
+const riskyAsk = (form: string): string => `${form} can change files, run code, or send data, so it needs your approval`;
 const WRITE_DENY = "this agent is read-only: it may not change files or remote state from the shell";
 
 /** Why a gate fired: an allow or an ask explains itself, a deny names who may run it. */
@@ -124,6 +133,13 @@ export function decide(input: HookInput, additionalDirs: string[] = []): Decisio
 			const verdict: Verdict = profession === "companion" && gate !== "write" ? COMPANION_RULES[gate] : "deny";
 			return { verdict, reason: gateReason(gate, verdict) };
 		});
+	// A risky form of an everyday command (sed -i, find -exec, curl -d, ...)
+	// asks the companion and is denied to every other agent.
+	const risky = riskyForm(command);
+	if (risky !== null) {
+		const verdict: Verdict = profession === "companion" ? "ask" : "deny";
+		decisions.push({ verdict, reason: verdict === "ask" ? riskyAsk(risky) : WRITE_DENY });
+	}
 	const decision = strongest(decisions, profession);
 	// A hook allow skips Claude Code's prompt for the whole command, so allow
 	// only when every segment is an allowed history command. An ungated

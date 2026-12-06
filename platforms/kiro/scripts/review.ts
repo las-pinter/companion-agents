@@ -4,10 +4,8 @@
  *   node review.ts ["<scope>"] [--scope=..] [--task=..] [--decisions=..]
  *                   [--cwd=..] [--home=..] [--notes=..]
  *
- * The output is the reviewer task, ending with the change key. The companion
- * passes it verbatim to the `ca-reviewer` sub-agent; the reviewer reads the
- * change from git itself. The change key is metadata for the commit gate (the
- * Stop hook records the verdict against it), never a checklist.
+ * The output is the reviewer task. The companion passes it verbatim to the
+ * `ca-reviewer` sub-agent; the reviewer reads the change from git itself.
  *
  * The three fields and their derivation are shared with the Pi adapter. This
  * file only reads the Kiro repository, the notes tree, and git.
@@ -17,15 +15,12 @@ import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { NO_VALUE, parseReviewArgs, prepareBrief, promptForBrief, type Brief, type BriefInput, type GitRun } from "../../shared/review/brief.ts";
 import { projectDir } from "../../shared/notes/notes-paths.ts";
-import { changeKey, git } from "./change.ts";
+import { git } from "./change.ts";
 import { option } from "../../shared/argv.ts";
-import { changeKeyLine } from "./session-store.ts";
 
-/** The brief and the change it names. */
+/** The brief and the notes for the author. */
 export interface ReviewBrief {
 	brief: Brief;
-	/** The change key the commit gate reads. */
-	key: string;
 	/** One line per fact the author should hear: dropped text, derived fields. */
 	notes: string[];
 }
@@ -38,26 +33,18 @@ function runGit(cwd: string): GitRun {
 	};
 }
 
-/**
- * Build the brief from the author's input and the project notes, with the
- * change key the commit gate reads when the review covers the working tree.
- */
+/** Build the brief from the author's input and the project notes. */
 export async function buildReviewBrief(
 	input: BriefInput,
 	options: { cwd: string; notesDir: string; dropped?: string },
 ): Promise<ReviewBrief> {
 	const prepared = await prepareBrief(input, { notesDir: options.notesDir, git: runGit(options.cwd), dropped: options.dropped });
-	const key = prepared.workingTree ? changeKey(options.cwd).key : "";
-	return { brief: prepared.brief, key, notes: prepared.notes };
+	return { brief: prepared.brief, notes: prepared.notes };
 }
 
-/** The reviewer task: the shared prompt plus the change-key line. */
+/** The reviewer task: the shared prompt. */
 export function reviewerTask(brief: ReviewBrief): string {
-	const lines = [promptForBrief(brief.brief, "Kiro")];
-	if (brief.key !== "") {
-		lines.push("", changeKeyLine(brief.key), "This line is metadata for the commit gate, not a checklist.");
-	}
-	return lines.join("\n");
+	return promptForBrief(brief.brief, "Kiro");
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

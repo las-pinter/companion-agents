@@ -103,8 +103,8 @@ test. Skip this step for it.
 - Update docs affected by the change: README, API docs, inline docs, changelog.
 - For a non-trivial change, get the independent review (see the companion
   profession) and fix its findings before the commit.
-- Commit in the repository's commit form. A push, a pull request, or a release
-  asks the owner.
+- Commit in the repository's commit form. A force push, a merge, or a release
+  asks the owner (see the companion profession).
 
 ## Scope Discipline
 

@@ -53,10 +53,9 @@ import { decidePolicy, decisionRecord, type PolicyEnv, type PolicyFileRef } from
 import { DEFAULT_THEME, resolveProfile, type Profile } from "../scripts/profile.ts";
 import { parseDecisions, retroMessage, sessionDecisions, summarizeSession, type DecisionLine } from "../../shared/retro/retro.ts";
 import { oneLine, parseReviewArgs, type BriefInput } from "../../shared/review/brief.ts";
-import { isCommitCommand, type Verdict as ReviewVerdict } from "../../shared/review/review.ts";
 import { type Session } from "../scripts/session.ts";
 import { permissionsCommand, handleAsk } from "../scripts/permissions-ui.ts";
-import { executeReview, piInvocation, reviewGate } from "../scripts/review-run.ts";
+import { executeReview, piInvocation } from "../scripts/review-run.ts";
 import { collapsedRow, bodyText } from "../scripts/render.ts";
 import { visualizeMessage } from "../scripts/commands.ts";
 
@@ -140,8 +139,6 @@ function startSession(pi: ExtensionAPI, ctx: ExtensionContext): Session | null {
 		startupSent: false,
 		reloadPending: false,
 		manifest: null,
-		reviews: new Map(),
-		skipReview: false,
 	};
 
 	// Tools: add what the profile needs, remove what it must not hold, keep the
@@ -201,13 +198,6 @@ export default function companionAgents(pi: ExtensionAPI): void {
 			if (entry.type !== "custom" || entry.customType !== "companion-agents:theme") continue;
 			const theme = (entry.data as { theme?: unknown } | undefined)?.theme;
 			if (typeof theme === "string" && Object.hasOwn(session.registry, theme)) session.theme = theme;
-		}
-		for (const entry of ctx.sessionManager.getEntries()) {
-			if (entry.type !== "custom" || entry.customType !== "companion-agents:review") continue;
-			const data = entry.data as { key?: unknown; verdict?: unknown } | undefined;
-			if (typeof data?.key === "string" && typeof data.verdict === "string" && ["Approve", "Request Changes", "Reject"].includes(data.verdict)) {
-				session.reviews.set(data.key, data.verdict as ReviewVerdict);
-			}
 		}
 		ctx.ui.setStatus("companion-agents", statusText(session.profile, session.theme));
 	});
@@ -301,11 +291,6 @@ export default function companionAgents(pi: ExtensionAPI): void {
 		if (decision.verdict === "ask") {
 			appendDecision(logFile(), decisionRecord(session.profile, event.toolName, input, decision, { session: session.id }));
 			return handleAsk(ctx, session, event.toolName, input, decision);
-		}
-		// Allowed by policy: the companion still needs a review for a real commit.
-		if (session.profile.name === "companion" && event.toolName === "bash" && typeof input.command === "string" && isCommitCommand(input.command)) {
-			const gate = await reviewGate(pi, ctx, session);
-			if (gate) return gate;
 		}
 		if (logsAllows()) appendDecision(logFile(), decisionRecord(session.profile, event.toolName, input, decision, { session: session.id }));
 		return undefined;

@@ -1,21 +1,13 @@
 /**
- * Independent review for the adapters: the change, the verdict, and the gate.
+ * Independent review for the adapters: the change and the verdict.
  *
- * Pure functions only. An adapter runs git, spawns the reviewer, and asks the
- * owner; this module decides what a change is, how to name it, what the reviewer
- * concluded, and whether a commit may go ahead.
- *
- * It stays one module because those four are one contract: the key names the
- * change the verdict covers, and the gate reads both. Splitting them would
- * duplicate the change shape across files.
- *
- * The gate is an ask, never a silent allow: a non-trivial change with no
- * covering review prompts. A trivial change (two files, forty lines) does not,
- * so a typo fix does not nag.
+ * Pure functions only. An adapter runs git and spawns the reviewer; this
+ * module decides what a change is, how to name it, and what the reviewer
+ * concluded. No gate reads the verdict: the companion commits without a
+ * prompt, and the review step is a rule of the profession.
  */
 
 import { createHash, randomUUID } from "node:crypto";
-import { commandSegments, gitSubcommand, shellWords, unwrapSegment } from "../shell/gates.ts";
 import { oneLine } from "./brief.ts";
 
 /** The verdict a reviewer may return, in the order the sentence reads. */
@@ -38,8 +30,7 @@ export interface Change {
 	signature: string;
 }
 
-/** The largest change the gate still treats as trivial. */
-export const TRIVIAL_FILES = 2;
+/** The line weight a binary, mode-only, or unreadable change counts as. */
 export const TRIVIAL_LINES = 40;
 
 /**
@@ -59,11 +50,6 @@ export function reviewKey(change: Pick<Change, "diffText" | "untracked" | "files
 		hash.update(change.diffText);
 	}
 	return hash.digest("hex").slice(0, 16);
-}
-
-/** True when a change is small enough not to need a review before a commit. */
-export function isTrivial(change: Pick<Change, "files" | "addedLines" | "removedLines">): boolean {
-	return change.files.length <= TRIVIAL_FILES && change.addedLines + change.removedLines <= TRIVIAL_LINES;
 }
 
 /**
@@ -252,46 +238,6 @@ function verdictOf(word: string): Verdict {
 	if (raw === "approve") return "Approve";
 	if (raw === "reject") return "Reject";
 	return "Request Changes";
-}
-
-export interface GateInput {
-	trivial: boolean;
-	/** The stored review for this change, if any. */
-	reviewed: Verdict | null;
-}
-
-export type GateVerdict = "allow" | "ask";
-
-/**
- * Whether a commit may run without asking. Only a trivial change, or one an
- * independent review approved, passes silently. A review that asked for changes
- * still asks: fixing it first is the companion's call, not the gate's.
- */
-export function commitGate(input: GateInput): { verdict: GateVerdict; reason: string } {
-	if (input.trivial) return { verdict: "allow", reason: "a trivial change needs no review before a commit" };
-	if (input.reviewed === "Approve") return { verdict: "allow", reason: "an independent review approved this exact change" };
-	if (input.reviewed) {
-		return { verdict: "ask", reason: `the review returned ${input.reviewed}, so this commit needs your approval` };
-	}
-	return { verdict: "ask", reason: "this change has no independent review, so the commit needs your approval" };
-}
-
-/**
- * True when a shell command runs `git commit`, including through `sudo`, an
- * env assignment, or a git global option (`git --no-pager commit`). The
- * subcommand comes from the shared shell classifier, so this cannot drift from
- * the gate.
- */
-export function isCommitCommand(command: string): boolean {
-	for (const raw of commandSegments(command)) {
-		const words = shellWords(unwrapSegment(raw));
-		let i = 0;
-		if (words[i] === "sudo") i++;
-		while (i < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[i])) i++;
-		if (words[i] !== "git") continue;
-		if (gitSubcommand(words.slice(i + 1)).sub === "commit") return true;
-	}
-	return false;
 }
 
 /**

@@ -6,7 +6,7 @@
  * The author's fields are cut once, the missing ones are filled from the
  * project notes, and git is asked for commit subjects only when the notes name
  * no task. The notes say what the author should hear: text that was dropped,
- * and a scope that cannot unlock a commit.
+ * and fields derived from the project notes.
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -43,7 +43,7 @@ export const UNCOMMITTED = "the uncommitted change in this repository";
  * True when a review of this scope saw the whole uncommitted change.
  *
  * An empty scope is the default, so it covers the working tree exactly like the
- * named default. Only such a review can unlock a commit of the working tree.
+ * named default.
  */
 export function isWorkingTreeScope(scope: string): boolean {
 	return scope.trim() === "" || scope.trim() === UNCOMMITTED;
@@ -420,15 +420,12 @@ export type GitRun = (args: string[]) => Promise<{ code?: number | null; stdout?
 export interface PreparedBrief {
 	brief: Brief;
 	notes: string[];
-	/** True when the review saw the whole uncommitted change, so it may unlock a commit. */
+	/** True when the review saw the whole uncommitted change, so its record is keyed to it. */
 	workingTree: boolean;
 }
 
 /** The note for author text the brief dropped. */
 export const droppedNote = (dropped: string): string => `ignored brief text: "${oneLine(dropped, 200)}"`;
-
-/** The note for a review that cannot unlock a commit. */
-export const NOT_WORKING_TREE_NOTE = "the scope is not the uncommitted change, so this review does not unlock a commit";
 
 /** Read a file as text, or null when it cannot be read. */
 function readText(path: string): string | null {
@@ -461,6 +458,5 @@ export async function prepareBrief(input: BriefInput, options: { notesDir: strin
 	const notes = [...finalized.notes];
 	const dropped = [prepared.dropped, options.dropped ?? ""].map((part) => part.trim()).filter((part) => part !== "").join("\n");
 	if (dropped !== "") notes.push(droppedNote(dropped));
-	if (!workingTree) notes.push(NOT_WORKING_TREE_NOTE);
 	return { brief, notes, workingTree };
 }

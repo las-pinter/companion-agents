@@ -143,13 +143,15 @@ describe("kiro install: a fresh install", () => {
 			assert.ok(fresh(temp).ok);
 			const agent = readJson(path.join(temp.kiro, "agents", "ca-companion.json"));
 			assert.match(String(agent.prompt), /^# Companion\n/);
-			assert.deepEqual(agent.tools, ["read", "write", "shell", "web", "subagent/ca-reviewer"]);
+			assert.deepEqual(agent.tools, ["read", "write", "shell", "web", "subagent"]);
 			assert.equal((agent.resources as string[]).length, skillFolders(contentDir).length);
 			assert.ok((agent.resources as string[]).every((resource) => resource.includes(`/skills/`) && resource.endsWith("/SKILL.md")));
 			const triggers = (agent.hooks as Array<Record<string, unknown>>).map((hook) => hook.trigger);
-			for (const trigger of ["SessionStart", "PermissionRequest", "Stop", "PreCompact", "PostCompact", "SessionEnd"]) {
+			for (const trigger of ["SessionStart", "PermissionRequest", "PreCompact", "PostCompact", "SessionEnd"]) {
 				assert.ok(triggers.includes(trigger), `${trigger} hook`);
 			}
+			// No commit gate: the review verdict recorder is gone.
+			assert.ok(!triggers.includes("Stop"), "no Stop hook");
 			const end = (agent.hooks as Array<Record<string, unknown>>).find((hook) => hook.trigger === "SessionEnd");
 			const command = String((end?.action as Record<string, unknown>).command);
 			assert.match(command, /session-log-end\.ts/);
@@ -157,7 +159,7 @@ describe("kiro install: a fresh install", () => {
 			assert.match(command, /--kiro-cli=/);
 			const rules = (agent.permissions as { rules: Array<Record<string, unknown>> }).rules;
 			assert.equal(rules[0].effect, "deny", "a deny rule comes first");
-			const shell = rules.find((rule) => rule.capability === "shell");
+			const shell = rules.find((rule) => rule.capability === "shell" && rule.effect === "allow");
 			assert.ok((shell?.match as string[]).includes("node *"), "the companion may run the adapter scripts");
 		});
 	});
@@ -181,6 +183,13 @@ describe("kiro install: a fresh install", () => {
 			assert.ok((shell?.match as string[]).includes("npm test"));
 			assert.ok(!(shell?.match as string[]).includes("npm run *"), "the reviewer may not run an arbitrary project script");
 			assert.ok(!(shell?.match as string[]).includes("unity *"), "the reviewer may not run the game tools");
+			for (const read of ["cat *", "rg *", "git blame *", "kubectl get *"]) {
+				assert.ok((shell?.match as string[]).includes(read), `the reviewer may run ${read}`);
+			}
+			for (const writer of ["cp *", "mkdir *", "tee *", "sed *", "awk *", "curl *", "xargs *", "npm run *"]) {
+				assert.ok(!(shell?.match as string[]).includes(writer), `the reviewer may not run ${writer}`);
+			}
+			assert.ok(!rules.some((rule) => rule.capability === "subagent"), "the reviewer starts no sub-agent");
 			const writer = readJson(path.join(temp.kiro, "agents", "ca-writer.json"));
 			assert.deepEqual(writer.tools, []);
 		});
@@ -206,9 +215,46 @@ describe("kiro install: a fresh install", () => {
 	});
 });
 
+describe("kiro install: the companion permission set", () => {
+	const rules = companionRules("/payload", "/home/u") as Array<Record<string, unknown>>;
+	const rule = (capability: string, effect: string) => rules.find((item) => item.capability === capability && item.effect === effect);
+	const matches = (capability: string, effect: string) => (rule(capability, effect)?.match as string[] | undefined) ?? [];
+
+	test("reads and writes reach the project, the notes, the Kiro home, and /tmp", () => {
+		for (const place of ["./**", "~/agent-notes/**", "~/.kiro/**", "/tmp/**"]) {
+			assert.ok(matches("fs_read", "allow").includes(place), `read ${place}`);
+			assert.ok(matches("fs_write", "allow").includes(place), `write ${place}`);
+		}
+		assert.ok(matches("fs_read", "allow").includes("/payload/**"));
+		assert.deepEqual(matches("fs_read", "deny"), ["**/.env", "**/.env.*", "**/.ssh/**", "**/.aws/**", "**/*.pem", "**/id_rsa*", "**/.netrc"]);
+		assert.equal(rule("fs_write", "deny"), undefined, "no write deny: the owner chose the issue's set");
+	});
+
+	test("any sub-agent and any skill may start", () => {
+		assert.deepEqual(matches("subagent", "allow"), ["*"]);
+		assert.deepEqual(matches("skill", "allow"), ["*"]);
+	});
+
+	test("the risky forms ask and the everyday commands are allowed", () => {
+		const ask = matches("shell", "ask");
+		for (const glob of ["*sed *-i*", "*find *-exec*", "*node -e*", "*node -pe*", "*xargs *rm *", "curl *-d*", "* curl *-d*", "curl *--json*", "curl *-K*", "curl *--config*", "*git reflog expire*", "*kubectl describe*secret*"]) {
+			assert.ok(ask.includes(glob), glob);
+		}
+		const allow = matches("shell", "allow");
+		for (const command of ["cat *", "sed *", "awk *", "curl *", "mkdir *", "cp *", "tee *", "xargs *", "node *", "npm run *", "kubectl logs *", "jira issue view *", "timeout * git log *", "nohup npm test *", "cd *", "git branch --show-current"]) {
+			assert.ok(allow.includes(command), command);
+		}
+	});
+
+	test("no machine-specific rule ships", () => {
+		const text = JSON.stringify(rules);
+		for (const word of ["elaspin", "curl014", "psql"]) assert.ok(!text.includes(word), word);
+	});
+});
+
 describe("kiro install: the game tools", () => {
 	test("the companion may run Unity and Blender, anchored to the home folder", () => {
-		const rules = companionRules("/payload", "/home/u/.kiro", "/home/u") as Array<Record<string, unknown>>;
+		const rules = companionRules("/payload", "/home/u") as Array<Record<string, unknown>>;
 		const shell = rules.find((rule) => rule.capability === "shell" && rule.effect === "allow");
 		const match = shell?.match as string[];
 		for (const command of ["unity *", "unityhub *", "/home/u/Unity/Hub/Editor/*/Editor/Unity *", "/home/u/opt/blender-*/blender *"]) {

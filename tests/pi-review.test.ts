@@ -1,5 +1,5 @@
 /**
- * The Pi reviewer: the change, the verdict, and the commit gate
+ * The Pi reviewer: the change and the verdict
  * (platforms/shared/review/review.ts).
  *
  * Run: node --experimental-strip-types --test tests/pi-review.test.ts
@@ -11,12 +11,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-	commitGate,
 	countDiffLines,
 	diffFiles,
 	failedChange,
-	isCommitCommand,
-	isTrivial,
 	makeChange,
 	parseVerdict,
 	reviewerFailure,
@@ -92,31 +89,24 @@ describe("pi review: reading a change", () => {
 		assert.equal(change.addedLines, 6);
 	});
 
-	test("an untracked file's lines count toward the trivial rule", () => {
+	test("an untracked file's lines count", () => {
 		const big = Array.from({ length: 100 }, (_, index) => `line ${index}`).join("\n");
 		const change = makeChange("", "?? src/new.ts\n", "", [big]);
 		assert.equal(change.addedLines, 100);
-		assert.equal(isTrivial(change), false);
 	});
 
-	test("a large single-line untracked file is not trivial either", () => {
+	test("a large single-line untracked file counts by its size", () => {
 		const blob = "x".repeat(100 * 1024);
 		const change = makeChange("", "?? bundle.js\n", "", [blob]);
 		assert.ok(change.addedLines > 40);
-		assert.equal(isTrivial(change), false);
 	});
 
-	test("a failed git read asks, it never looks trivial", () => {
-		assert.equal(isTrivial(failedChange()), false);
-	});
-
-	test("a binary swap or a mode-only change is not trivial", () => {
-		assert.equal(isTrivial(makeChange("old mode 100644\nnew mode 100755\n", " M run.sh\n", "")), false);
-		assert.equal(isTrivial(makeChange("GIT binary patch\n", " M logo.png\n", "")), false);
+	test("a failed git read gets a unique key", () => {
+		assert.notEqual(reviewKey(failedChange()), reviewKey(failedChange()));
 	});
 });
 
-describe("pi review: the key and the trivial rule", () => {
+describe("pi review: the key", () => {
 	const change = makeChange(DIFF, "", "");
 
 	test("the key is stable, short, and changes with the content", () => {
@@ -126,13 +116,6 @@ describe("pi review: the key and the trivial rule", () => {
 		assert.notEqual(reviewKey(makeChange(`${DIFF}\n+more`, "", "")), key);
 		assert.notEqual(reviewKey(makeChange(DIFF, "?? extra.ts\n", "")), key);
 		assert.notEqual(reviewKey(makeChange(DIFF, "", "different")), key);
-	});
-
-	test("two files and forty lines is still trivial, one more of either is not", () => {
-		assert.equal(isTrivial({ files: ["a", "b"], addedLines: 20, removedLines: 20 }), true);
-		assert.equal(isTrivial({ files: ["a", "b", "c"], addedLines: 1, removedLines: 0 }), false);
-		assert.equal(isTrivial({ files: ["a"], addedLines: 41, removedLines: 0 }), false);
-		assert.equal(isTrivial(change), true);
 	});
 
 	test("an omitted scope is the working tree, a named scope is not", () => {
@@ -170,37 +153,6 @@ describe("pi review: the verdict a reviewer states", () => {
 	test("no verdict is null, not a guess", () => {
 		assert.equal(parseVerdict("Summary\n\nLooks fine to me."), null);
 		assert.equal(parseVerdict(""), null);
-	});
-});
-
-describe("pi review: the commit gate", () => {
-	test("a trivial change or an approving review passes silently", () => {
-		assert.equal(commitGate({ trivial: true, reviewed: null }).verdict, "allow");
-		assert.equal(commitGate({ trivial: false, reviewed: "Approve" }).verdict, "allow");
-	});
-
-	test("an unreviewed or unapproved change asks, and says why", () => {
-		const none = commitGate({ trivial: false, reviewed: null });
-		assert.equal(none.verdict, "ask");
-		assert.match(none.reason, /no independent review/);
-		const changes = commitGate({ trivial: false, reviewed: "Request Changes" });
-		assert.equal(changes.verdict, "ask");
-		assert.match(changes.reason, /Request Changes/);
-		const reject = commitGate({ trivial: false, reviewed: "Reject" });
-		assert.equal(reject.verdict, "ask");
-	});
-
-	test("only a plain git commit is gated", () => {
-		assert.equal(isCommitCommand("git commit -m 'ai: x'"), true);
-		assert.equal(isCommitCommand("cd sub && git commit -m x"), true);
-		assert.equal(isCommitCommand("git -C repo commit -m x"), true);
-		assert.equal(isCommitCommand("git --no-pager commit -m x"), true);
-		assert.equal(isCommitCommand("git -p commit -m x"), true);
-		assert.equal(isCommitCommand("git --git-dir=.git commit -m x"), true);
-		assert.equal(isCommitCommand("sudo git --no-pager commit -m x"), true);
-		assert.equal(isCommitCommand("git status"), false);
-		assert.equal(isCommitCommand("echo 'git commit'"), false);
-		assert.equal(isCommitCommand("git log --grep commit"), false);
 	});
 });
 

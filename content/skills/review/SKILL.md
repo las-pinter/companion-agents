@@ -17,7 +17,7 @@ node --experimental-strip-types --no-warnings {{COMPANION_AGENTS_KIRO_ROOT}}/pla
 
 with the scope the owner named; when none was named, omit the argument (an
 empty scope is the uncommitted change). Then start the `ca-reviewer` sub-agent
-with the printed text verbatim, including the final `Change key:` line. Read
+with the printed text verbatim. Read
 `{{COMPANION_AGENTS_KIRO_SKILL_DIR}}/references/kiro.md` for the rest. The text
 below is the reviewer's own prompt; it is not the companion's instructions.
 

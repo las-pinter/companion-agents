@@ -89,8 +89,8 @@ transcript under the Claude config folder (`CLAUDE_CONFIG_DIR`, else
 `doctrine.ts` adds what settings rules cannot express. `AGENTS.md` owns the
 rule; `tests/claude-doctrine.test.ts` holds the matrix.
 
-- The companion: any git command is allowed when every other part of the
-  command is inert. The inert parts are a `cd` into the session working
+- The companion: any git command, a plain `git push`, and `gh pr create` /
+  `gh pr new` are allowed when every other part of the command is inert. The inert parts are a `cd` into the session working
   directory or an additional working directory (read from
   `permissions.additionalDirectories` in the managed, user, and project
   settings, because the hook input carries only `cwd`), a plain read-only git
@@ -100,17 +100,20 @@ rule; `tests/claude-doctrine.test.ts` holds the matrix.
   `ruff format`, `black`, `prettier --write`, `gofmt -w`), a `grep`, `head`,
   `tail`, `wc`, `sort`, or `uniq` filter that reads a pipe with no file
   argument, and a quoted heredoc or single-quoted here-string that only feeds
-  `git commit -F -`. A push, a
+  `git commit -F -`. A force push or a ref deletion, any other
   `gh pr` / `run` / `release` write, a git config override, an upload-pack or
   transport helper URL, a merge strategy, a git verb that runs another program,
   writes config, or reaches a remote, and any wrapped or runtime-shaped
   command ask; a substitution and an output redirect to a file on a history
   command are runtime-shaped. A `tee`, an output redirect on any other
   command, or a `cd` elsewhere removes the allowance, so Claude Code's own
-  flow decides.
-- Every other plugin agent (the reviewer) is denied all of those, and every
-  shell write the hook can see: file-changing commands, git and gh writes, and
-  output redirects to a file.
+  flow decides. A risky form of an everyday command (`find -exec`, `sed -i`,
+  `awk` `system()`, `node -e`, `xargs rm`, a `curl` upload or output,
+  `git reflog expire`, a `kubectl` secret read; `platforms/shared/shell/danger.ts`)
+  asks, also beside allowed git work.
+- Every other plugin agent (the reviewer) is denied all of those, every risky
+  form, and every shell write the hook can see: file-changing commands, git
+  and gh writes, and output redirects to a file.
 - It splits a command with the shell parser (`shell-parse.ts`,
   `shell-grammar.ts`) and unwraps `cd x &&`, `sudo`, `env`, `xargs`, and
   `bash -c` payloads. An unreadable command that names a gated program fails

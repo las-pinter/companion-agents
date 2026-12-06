@@ -6,11 +6,14 @@
  * classified into one of four gates:
  *
  *   history: a git command that is not a read and not publish (add, commit,
- *            reset, rebase, tag writes, ...)
- *   publish: git push, a gh pr/release/run write (create, merge, delete,
- *            cancel, ...), a git option that runs a program of the caller's
- *            choice, or any wrapped or runtime-shaped command. A gh read
- *            action (view, list, status, diff, checks, search) is ungated.
+ *            reset, rebase, tag writes, a plain push, ...), and `gh pr
+ *            create` / `gh pr new`
+ *   publish: a force push or a ref deletion (`-f`, `--force-with-lease`,
+ *            `+ref`, `--delete`, `:ref`, `--mirror`, `--prune`), every other
+ *            gh pr/release/run write (merge, edit, delete, cancel, ...), a git
+ *            option that runs a program of the caller's choice, or any
+ *            wrapped or runtime-shaped command. A gh read action (view, list,
+ *            status, diff, checks, search) is ungated.
  *   write:   a file-changing command or an output redirect to a file
  *   support: an inert part beside a history command: a `cd` into a session
  *            directory, a read-only git command, a project formatter, or a
@@ -63,7 +66,19 @@ export interface GateOptions {
 	home?: string;
 }
 
-const GIT_PUBLISH = new Set(["push"]);
+/** Push options that rewrite or delete remote refs, or run a program on the remote side. */
+const PUSH_UNSAFE_LONG: [string, number][] = [
+	["--force", 3],
+	["--force-with-lease", 8],
+	["--force-if-includes", 8],
+	["--delete", 3],
+	["--mirror", 3],
+	["--prune", 4],
+	["--receive-pack", 4],
+	["--exec", 4],
+];
+/** gh pr actions that open a pull request: local-work class, not publish. */
+const GH_PR_OPEN = new Set(["create", "new"]);
 /** Git verbs that take a repository or a remote, where a transport URL matters. */
 const GIT_REMOTE_VERBS = new Set([
 	"pull", "merge", "fetch", "clone", "ls-remote", "submodule", "archive", "push", "remote", "lfs", "svn", "p4",
@@ -111,6 +126,28 @@ export function gitSubcommand(args: string[]): { sub: string; rest: string[]; un
 	}
 	return { sub: args[i] ?? "", rest: args.slice(i + 1), unknown: false, pathOption };
 }
+/**
+ * True when a `git push` only fast-forwards remote refs: no force, no ref
+ * deletion, no mirror or prune, no remote program. Short options fail safe: a
+ * bundle holding `f` or `d` counts. A `+ref` refspec forces and a `:ref` one
+ * deletes.
+ */
+export function isPlainPush(rest: string[]): boolean {
+	for (const arg of rest) {
+		if (arg === "--") continue;
+		if (arg.startsWith("--")) {
+			if (PUSH_UNSAFE_LONG.some(([name, min]) => longOption(arg, name, min))) return false;
+			continue;
+		}
+		if (arg.startsWith("-")) {
+			if (/[fd]/.test(arg.slice(1))) return false;
+			continue;
+		}
+		if (arg.startsWith("+") || arg.startsWith(":") || arg.includes(":+")) return false;
+	}
+	return true;
+}
+
 /** `git tag` with only these options lists tags; anything else writes. */
 const GIT_TAG_LIST_OPTIONS = new Set(["-l", "--list", "-n", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "--sort", "--column", "--no-column"]);
 /** The words that are not the value of `-m` / `--message`. */
@@ -182,11 +219,11 @@ const GIT_DIFF_PROGRAM = ["--ext-diff", "--textconv"];
 /** gh actions that only read (`gh issue list`, `gh pr view`, `gh run list`). */
 const GH_READ_ACTIONS = new Set(["list", "ls", "view", "status", "diff", "checks", "search"]);
 const GH_READ_COMMANDS = new Set(["status", "search", "help", "version", "browse"]);
-const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
+export const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
 /** Prefix commands that run the rest of the line, with options to skip. */
-const PREFIX_COMMANDS = new Set(["!", "sudo", "env", "command", "nice", "nohup", "time", "exec", "xargs", "eval", "timeout", "stdbuf", "doas"]);
+export const PREFIX_COMMANDS = new Set(["!", "sudo", "env", "command", "nice", "nohup", "time", "exec", "xargs", "eval", "timeout", "stdbuf", "doas"]);
 /** Prefix options that take the next token as their value. */
-const PREFIX_VALUE_OPTIONS: Record<string, Set<string>> = {
+export const PREFIX_VALUE_OPTIONS: Record<string, Set<string>> = {
 	sudo: new Set(["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "--user", "--group", "--chdir"]),
 	doas: new Set(["-u", "-C"]),
 	env: new Set(["-u", "-C", "--unset", "--chdir"]),
@@ -334,6 +371,8 @@ function classify(command: string, args: string[], afterPipe: boolean, runtime: 
 		let g = 0;
 		while (g < args.length && args[g].startsWith("-")) g += args[g] === "-R" || args[g] === "--repo" ? 2 : 1;
 		const sub = args[g];
+		// Opening a pull request is local-work class: the companion may run it.
+		if (sub === "pr" && GH_PR_OPEN.has(args[g + 1] ?? "")) return ["history"];
 		// A publish sub-command's read action (`gh pr view`, `gh run list`) only
 		// reads; every other action (`gh pr merge`, `gh run delete`) is publish.
 		if (sub !== undefined && GH_PUBLISH.has(sub) && !GH_READ_ACTIONS.has(args[g + 1] ?? "")) return ["publish"];
@@ -349,12 +388,13 @@ function classify(command: string, args: string[], afterPipe: boolean, runtime: 
 	}
 	const { sub, rest, unknown } = gitSubcommand(args);
 	if (unknown) return ["publish"];
-	if (sub && GIT_PUBLISH.has(sub)) return ["publish"];
 	if (!sub) return [UNGATED];
 	// `--upload-pack` and a `::` transport helper run or fetch a program of the
 	// caller's choice. Checked before the read and output paths, and only for a
 	// verb that takes a repository or a remote, so a commit message may hold `::`.
 	if (GIT_REMOTE_VERBS.has(sub) && withoutMessage(rest).some((arg) => arg.includes("::") || longOption(arg, "--upload-pack", 5))) return ["publish"];
+	// A plain push is local-work class; a force push or a ref deletion asks.
+	if (sub === "push") return isPlainPush(rest) ? ["history"] : ["publish"];
 	// A read that writes its output to a file (`git diff --output=x`) is a write.
 	if (rest.some((arg) => arg === "--output" || arg.startsWith("--output="))) return ["write"];
 	// A read stays ungated, so a read-only agent keeps it. Only the plain read
