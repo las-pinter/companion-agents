@@ -4,7 +4,6 @@ import { type Registry } from "./context.ts";
 import { type Manifest } from "../../shared/compaction/manifest.ts";
 import { type PolicyEnv, type PolicyFileRef, type PolicyState } from "./policy.ts";
 import { type Profile } from "./profile.ts";
-import { type Verdict as ReviewVerdict } from "../../shared/review/review.ts";
 
 export interface Session {
 	/** The id of this Pi session, from its manager: an inherited env var is not it. */
@@ -20,8 +19,4 @@ export interface Session {
 	reloadPending: boolean;
 	/** The manifest saved before a compaction, sent once the summary lands. */
 	manifest: Manifest | null;
-	/** Review verdicts, by the key of the change they cover. */
-	reviews: Map<string, ReviewVerdict>;
-	/** Set when the owner chose to stop asking about commits this session. */
-	skipReview: boolean;
 }

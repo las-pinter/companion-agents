@@ -141,7 +141,7 @@ describe("pi package: one parser, two platforms", () => {
 
 	test("the pi extension imports the shared notes, review, compaction, and retro modules", () => {
 		const source = read("platforms/pi/extensions/index.ts");
-		for (const part of ["shared/notes/session-log.ts", "shared/notes/notes.ts", "shared/compaction/manifest.ts", "shared/review/review.ts", "shared/retro/retro.ts"]) {
+		for (const part of ["shared/notes/session-log.ts", "shared/notes/notes.ts", "shared/compaction/manifest.ts", "shared/review/brief.ts", "shared/retro/retro.ts"]) {
 			assert.ok(source.includes(part), `the extension does not import ${part}`);
 		}
 	});

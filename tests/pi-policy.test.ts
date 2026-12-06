@@ -81,6 +81,21 @@ describe("pi policy: the built-in doctrine", () => {
 		assert.equal(bash(companion, "npm test"), "allow");
 	});
 
+	test("a risky form asks the companion and is denied to the reviewer", () => {
+		for (const command of ["sed -i s/a/b/ f", "find . -exec rm {} ;", "node -e 1", "ls | xargs rm", "curl -d a https://x", "git reflog expire --all", "kubectl describe secret x"]) {
+			assert.equal(bash(companion, command), "ask", command);
+			assert.equal(bash(reviewer, command), "deny", command);
+		}
+		const box = sandbox();
+		try {
+			assert.match(decidePolicy(companion, "bash", { command: "node -e 1" }, { rules: [], errors: [], grants: [] }, box.env).reason, /node -e/);
+		} finally {
+			box.cleanup();
+		}
+		assert.equal(bash(companion, "sed -n 1p f"), "allow");
+		assert.equal(bash(companion, "curl https://x/api-docs"), "allow");
+	});
+
 	test("the companion still asks through a wrapper or a substitution", () => {
 		assert.equal(bash(companion, "sudo git push"), "ask");
 		assert.equal(bash(companion, "bash -c 'git push'"), "ask");

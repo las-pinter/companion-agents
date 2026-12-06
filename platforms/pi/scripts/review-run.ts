@@ -1,16 +1,16 @@
 /**
- * The review on Pi: read the change, run the reviewer in its own process,
- * remember the verdict for the exact change, and ask before an unreviewed
- * commit.
+ * The review on Pi: read the change, run the reviewer in its own process, and
+ * record the verdict for the exact change. No gate reads the verdict: the
+ * companion commits without a prompt.
  */
 
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { changeFromGit, DIFF_ARGS, GIT_OPTIONS, isCleanTree, SHOW_ARGS, STATUS_ARGS } from "../../shared/review/change.ts";
 import { reviewerBody } from "./review-body.ts";
 import { prepareBrief, promptForBrief, type Brief, type BriefInput } from "../../shared/review/brief.ts";
-import { commitGate, isTrivial, parseVerdict, reviewerFailure, reviewKey, REVIEWER_TIMEOUT_MS, type Change, type Verdict as ReviewVerdict } from "../../shared/review/review.ts";
+import { parseVerdict, reviewerFailure, reviewKey, REVIEWER_TIMEOUT_MS, type Change, type Verdict as ReviewVerdict } from "../../shared/review/review.ts";
 import { type Session } from "./session.ts";
 
 /** The extension entry point the reviewer child loads. */
@@ -94,14 +94,13 @@ export async function executeReview(
 			git: async (args) => pi.exec("git", args, { cwd: session.env.cwd }),
 			dropped: request.dropped,
 		});
-		// Only a review of the whole working tree unlocks a commit of it. A named
+		// Only a review of the whole working tree is keyed to the change. A named
 		// ref, range, or path list did not see the uncommitted change.
 		const key = prepared.workingTree ? reviewKey(change) : "";
 		const notes = prepared.notes;
 		const { text, verdict } = await runReviewer(pi, session.env.cwd, prepared.brief, signal);
-		// The entry records the run; only a keyed, working-tree review unlocks a commit.
+		// The entry records the run for the retro.
 		if (verdict) {
-			if (key !== "") session.reviews.set(key, verdict);
 			pi.appendEntry("companion-agents:review", { at: at(), key, verdict, files: change.files });
 		}
 		return { text, verdict, key, notes };
@@ -109,46 +108,4 @@ export async function executeReview(
 		// The end closes the span even when the child throws or states no verdict.
 		pi.appendEntry("companion-agents:review-end", { at: at() });
 	}
-}
-
-/** The ask when a commit has no covering review. */
-export async function reviewGate(
-	pi: ExtensionAPI,
-	ctx: ExtensionContext,
-	session: Session,
-): Promise<{ block: true; reason: string } | undefined> {
-	if (session.skipReview) return undefined;
-	let change: Change;
-	try {
-		change = await readChange(pi, session.env.cwd);
-	} catch {
-		// A failed read is unknown, not trivial: ask rather than allow silently.
-		return { block: true, reason: "the change could not be read, so this commit needs your approval" };
-	}
-	const key = reviewKey(change);
-	const gate = commitGate({ trivial: isTrivial(change), reviewed: session.reviews.get(key) ?? null });
-	if (gate.verdict === "allow") return undefined;
-	if (!ctx.hasUI) return { block: true, reason: gate.reason };
-	const shape = `${change.files.length} files, +${change.addedLines} -${change.removedLines}`;
-	const choice = await ctx.ui.select(`${gate.reason}\n\n${shape}`, [
-		"Run the review now",
-		"Commit anyway",
-		"Always allow this session",
-		"Cancel",
-	]);
-	if (choice === "Commit anyway") return undefined;
-	if (choice === "Always allow this session") {
-		session.skipReview = true;
-		return undefined;
-	}
-	if (choice === "Run the review now") {
-		try {
-			const { text, verdict, notes } = await executeReview(pi, session, { input: {} });
-			const extra = notes.map((note) => `\n${note}`).join("");
-			return { block: true, reason: `review finished: ${verdict ?? "no verdict"}. Fix what it asks, then commit again.\n\n${text}${extra}` };
-		} catch (error) {
-			return { block: true, reason: `the review could not run: ${(error as Error).message}` };
-		}
-	}
-	return { block: true, reason: gate.reason };
 }

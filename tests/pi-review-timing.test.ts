@@ -22,33 +22,30 @@ describe("pi review: the reviewer run is timed", () => {
 			if (args[0] === "diff") return { code: 0, stdout: diff, stderr: "", killed: false };
 			return { code: 0, stdout: "", stderr: "", killed: false };
 		};
-		const reviews = new Map<string, string>();
 		const pi = { exec, appendEntry: (type: string) => appended.push(type) } as unknown as Parameters<typeof executeReview>[0];
-		const session = { env: { cwd: "/repo", notesDir: "/notes" }, reviews } as unknown as Parameters<typeof executeReview>[1];
-		return { pi, session, appended, reviews };
+		const session = { env: { cwd: "/repo", notesDir: "/notes" } } as unknown as Parameters<typeof executeReview>[1];
+		return { pi, session, appended };
 	}
 
-	test("a working-tree review is bounded by a start and an end, and unlocks the commit", async () => {
-		const { pi, session, appended, reviews } = harness("## Verdict\nApprove - fine.");
+	test("a working-tree review is bounded by a start and an end, and is keyed to the change", async () => {
+		const { pi, session, appended } = harness("## Verdict\nApprove - fine.");
 		const result = await executeReview(pi, session, { input: {} });
 		assert.equal(result.verdict, "Approve");
 		assert.deepEqual(appended, ["companion-agents:review-start", "companion-agents:review", "companion-agents:review-end"]);
-		assert.equal(reviews.size, 1);
+		assert.notEqual(result.key, "");
 	});
 
-	test("a ref review records the run but unlocks no commit", async () => {
-		const { pi, session, appended, reviews } = harness("## Verdict\nApprove - fine.");
+	test("a ref review records the run with no change key", async () => {
+		const { pi, session, appended } = harness("## Verdict\nApprove - fine.");
 		const result = await executeReview(pi, session, { input: { scope: "main" } });
 		assert.equal(result.key, "");
 		assert.deepEqual(appended, ["companion-agents:review-start", "companion-agents:review", "companion-agents:review-end"]);
-		assert.equal(reviews.size, 0);
 	});
 
 	test("a verdict-less run still closes its span", async () => {
-		const { pi, session, appended, reviews } = harness("Summary\nLooks fine to me.");
+		const { pi, session, appended } = harness("Summary\nLooks fine to me.");
 		const result = await executeReview(pi, session, { input: {} });
 		assert.equal(result.verdict, null);
 		assert.deepEqual(appended, ["companion-agents:review-start", "companion-agents:review-end"]);
-		assert.equal(reviews.size, 0);
 	});
 });
