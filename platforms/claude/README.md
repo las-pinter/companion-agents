@@ -19,9 +19,9 @@ marketplace (`.claude-plugin/marketplace.json`). The plugin copies no content.
     `agent: companion-agents:reviewer`) starts it as a background subagent: the
     invoking turn does not block, the run shows a subagent row, and it can be
     stopped. The companion commits only after the result. Its platform note
-    (`scripts/context.mjs`) adds the stall guard: a background timer started
-    with the review, whose exit wakes the companion to stop a reviewer that
-    has not returned.
+    (`scripts/context.mjs`) tells the companion that the reviewer's result is
+    the only wake-up and that a hung reviewer is stopped with `TaskStop`; no
+    timer is started, because a timer outlives the review it guards.
 - **Skills** load in place from `content/skills/<name>/`. `plugin.json` lists
   each skill folder; `tests/doc-lint.test.ts` keeps the list and the folders
   equal.
