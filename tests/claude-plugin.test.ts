@@ -397,10 +397,11 @@ describe("claude plugin: review wiring", () => {
 		assert.doesNotMatch(frontmatter, /^background:/m);
 	});
 
-	test("the stall guard reaches the companion with and without a persona", () => {
+	test("the review note starts no timer, so only the result wakes the companion", () => {
 		for (const theme of ["goblin", "nosuch"]) {
 			const persona = runContext("persona", companionInput(), theme);
-			assert.match(persona.context ?? "", /Stall guard/, theme);
+			assert.match(persona.context ?? "", /only its result wakes you/, theme);
+			assert.doesNotMatch(persona.context ?? "", /Stall guard|sleep 1200/, theme);
 		}
 	});
 });

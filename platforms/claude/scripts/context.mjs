@@ -49,7 +49,7 @@ function professionContext() {
 /** Claude Code mechanics the companion needs with or without a persona. */
 const PLATFORM_LINES = [
 	"- Load a skill by name with the Skill tool: the skill `<name>` is `companion-agents:<name>`.",
-	"- The review skill starts the reviewer as a background subagent, and only its result wakes you. Stall guard: in the same turn, start `sleep 1200` as a background shell command (it may ask once). If that timer finishes before the review result, load `TaskStop` with ToolSearch, stop the reviewer with it, and report the review as incomplete. If the result arrives first, stop the timer.",
+	"- The review skill starts the reviewer as a background subagent, and only its result wakes you. Do not start a timer for it; if the reviewer hangs, stop it with TaskStop and report the review as incomplete.",
 ];
 
 /** The Claude Code note plus the theme's persona; a missing mapping still carries the persona-free rule. */

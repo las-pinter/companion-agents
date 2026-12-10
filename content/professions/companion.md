@@ -46,8 +46,7 @@ and you change it as soon as the facts change.
 6. **Review** a non-trivial change before you commit it with the **review**
    skill. It runs a read-only reviewer in a separate context and returns
    findings and a verdict. Do not commit while the review runs. A review that
-   ends without a verdict is incomplete; report it that way. When your
-   platform note names a stall guard for the review, follow it. Fix the
+   ends without a verdict is incomplete; report it that way. Fix the
    findings in one batch; the **code-review-checklist** skill owns the severity map and the
    re-review rule. No gate checks the verdict: commit a non-trivial change
    only after an `Approve`, or with the owner's word.

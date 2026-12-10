@@ -80,6 +80,10 @@ export function openTaskNotes(notesDir: string): string[] {
 	return taskNotesFiles(tasksDir(notesDir)).filter((path) => /^- \*\*Status:\*\*\s*open\b/im.test(readFileSync(path, "utf8")));
 }
 
+/** True when a task notes text says the task is done. A file with no Status line is not closed. */
+const isDoneText = (text: string): boolean => /^- \*\*Status:\*\*\s*done\b/im.test(text);
+const isDoneFile = (path: string): boolean => isDoneText(readFileSync(path, "utf8"));
+
 /** One row of `studies/index.md`, in file order. */
 export interface StudyRow {
 	title: string;
@@ -127,25 +131,29 @@ function newestByMtime(paths: string[]): string {
 }
 
 /**
- * The active notes file for a session.
+ * The active notes file for a session. A done file is never the plan: it is
+ * history, and naming it after a compaction sends the agent to a closed task.
  *
- * 1. A file under `tasks/` whose `Sessions:` line names the id, newest
- *    modification first. A session may run several tasks with one file each,
- *    so the newest match is the current task.
- * 2. The last file the session wrote under `tasks/`.
+ * 1. A file under `tasks/` that is not done and whose `Sessions:` line names
+ *    the id, newest modification first. A session may run several tasks with
+ *    one file each, so the newest such match is the current task.
+ * 2. The last file the session wrote under `tasks/` that is not done.
  * 3. The only open notes file.
  * 4. "" when none applies.
  */
 export function activeTaskNotes(notesDir: string, sessionId: string, written: string[]): string {
 	const dir = tasksDir(notesDir);
 	if (sessionId !== "") {
-		const matches = taskNotesFiles(dir).filter((path) => notesListsSession(readFileSync(path, "utf8"), sessionId));
+		const matches = taskNotesFiles(dir).filter((path) => {
+			const text = readFileSync(path, "utf8");
+			return !isDoneText(text) && notesListsSession(text, sessionId);
+		});
 		const newest = newestByMtime(matches);
 		if (newest) return newest;
 	}
 	const lastWritten = [...written]
 		.reverse()
-		.find((path) => isInside(dir, path) && path.endsWith(".md") && !isHistoryPath(path) && existsSync(path));
+		.find((path) => isInside(dir, path) && path.endsWith(".md") && !isHistoryPath(path) && existsSync(path) && !isDoneFile(path));
 	if (lastWritten) return lastWritten;
 	const open = openTaskNotes(notesDir);
 	return open.length === 1 ? open[0] : "";

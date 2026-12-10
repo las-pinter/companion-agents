@@ -15,7 +15,8 @@ import { fileURLToPath } from "node:url";
 import {
 	appendLog,
 	buildManifest,
-	lastBoundary,
+	isForkedSkill,
+	lastReplyTokens,
 	reloadContext,
 	SKILLS_ROOT,
 	summaryInstructions,
@@ -88,6 +89,16 @@ describe("compact: manifest scan", () => {
 				notes,
 			);
 			assert.deepEqual(manifest.skills, ["companion-agents:b", "companion-agents:a"]);
+		});
+	});
+
+	test("a forked skill is not reloaded: its text never ran in this context", () => {
+		withEnv(({ notes }) => {
+			// `review` ships with `context: fork`; reloading it would start a reviewer.
+			assert.ok(isForkedSkill("companion-agents:review"));
+			assert.ok(!isForkedSkill("companion-agents:study"));
+			const manifest = buildManifest([use("Skill", { skill: "companion-agents:review" }), use("Skill", { skill: "companion-agents:study" })], notes);
+			assert.deepEqual(manifest.skills, ["companion-agents:study"]);
 		});
 	});
 
@@ -209,7 +220,7 @@ describe("compact: texts", () => {
 		for (const item of [manifest.taskNotes, ...manifest.docs]) assert.ok(text.includes(item), item);
 		// A reloaded skill is instructions, not work: `review` must not start
 		// a review just because a compaction happened.
-		assert.match(text, /^2\. Re-read these skills \(their `SKILL\.md`\):/m);
+		assert.match(text, /^2\. Re-read these skills \(their `SKILL\.md`\), except one whose full text the invoked-skills reminder/m);
 		assert.doesNotMatch(text, /Re-invoke these skills/);
 		assert.match(text, /Reloading a skill loads its instructions/);
 		const skillFile = path.join(SKILLS_ROOT, "study", "SKILL.md");
@@ -234,13 +245,16 @@ describe("compact: texts", () => {
 		});
 	});
 
-	test("the last boundary metadata comes from the last compact_boundary line", () => {
+	test("the reply tokens come from the last main-chain reply, all four counts summed", () => {
+		const reply = (usage: Record<string, number>, isSidechain = false) => ({ type: "assistant", isSidechain, message: { content: [], usage } });
 		const entries = [
-			{ type: "system", subtype: "compact_boundary", compactMetadata: { preTokens: 1, postTokens: 2 } },
-			{ type: "system", subtype: "compact_boundary", compactMetadata: { preTokens: 300, postTokens: 40 } },
+			reply({ input_tokens: 1, output_tokens: 1 }),
+			reply({ input_tokens: 10, cache_read_input_tokens: 300000, cache_creation_input_tokens: 2000, output_tokens: 500 }),
+			reply({ input_tokens: 999999 }, true),
+			{ type: "user", message: { content: "later" } },
 		];
-		assert.deepEqual(lastBoundary(entries), { preTokens: 300, postTokens: 40 });
-		assert.deepEqual(lastBoundary([]), {});
+		assert.equal(lastReplyTokens(entries), 302510);
+		assert.equal(lastReplyTokens([]), null);
 	});
 });
 
@@ -258,20 +272,27 @@ describe("compact: hook processes", () => {
 			const notesFile = path.join(env.notes, "tasks", "2026-01-01-task.md");
 			write(notesFile, taskNotesText("none", []));
 			const transcript = path.join(env.tmp, "t.jsonl");
-			const lines = [use("Skill", { skill: "companion-agents:study" }), use("Write", { file_path: notesFile })];
+			const lines = [
+				{ type: "system", subtype: "compact_boundary", compactMetadata: { preTokens: 111, postTokens: 22 } },
+				use("Skill", { skill: "companion-agents:study" }),
+				use("Write", { file_path: notesFile }),
+				{ type: "assistant", message: { content: [], usage: { input_tokens: 5, cache_read_input_tokens: 399000, output_tokens: 995 } } },
+			];
 			write(transcript, lines.map((line) => JSON.stringify(line)).join("\n"));
 
 			const pre = run(env, "pre", { hook_event_name: "PreCompact", trigger: "auto", transcript_path: transcript });
 			assert.equal(pre.status, 0, pre.stderr);
 			assert.ok(pre.stdout.includes(notesFile));
 
-			fs.appendFileSync(transcript, `\n${JSON.stringify({ type: "system", subtype: "compact_boundary", compactMetadata: { preTokens: 400000, postTokens: 30000 } })}`);
+			// Claude Code writes this compaction's boundary only after PostCompact
+			// and SessionStart (compact); the earlier boundary must not be read.
 			const post = run(env, "post", { hook_event_name: "PostCompact", trigger: "auto", transcript_path: transcript, compact_summary: "SUMMARY-TEXT" });
 			assert.equal(post.status, 0, post.stderr);
-			assert.match(fs.readFileSync(notesFile, "utf8"), /compaction \(auto, 400000 -> 30000 tokens\); reload: 1 skills/);
+			assert.match(fs.readFileSync(notesFile, "utf8"), /compaction \(auto, last reply 400000 tokens\); reload: 1 skills/);
 			assert.match(fs.readFileSync(path.join(env.data, "compact", "s-1.summaries.md"), "utf8"), /SUMMARY-TEXT/);
 			const metric = JSON.parse(fs.readFileSync(path.join(env.data, "compact", "metrics.ndjson"), "utf8").trim());
-			assert.equal(metric.preTokens, 400000);
+			assert.equal(metric.lastReplyTokens, 400000);
+			assert.equal(metric.preTokens, undefined);
 
 			const reload = run(env, "reload", { hook_event_name: "SessionStart", source: "compact", transcript_path: transcript });
 			assert.equal(reload.status, 0, reload.stderr);
