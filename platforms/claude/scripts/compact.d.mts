@@ -5,6 +5,8 @@ export interface Scan {
 	entries: number;
 	/** Main-chain tool calls the scan found. */
 	toolUses: number;
+	/** Input, cache, and output tokens of the last main-chain reply, or null; absent in a manifest an older version saved. */
+	lastReplyTokens?: number | null;
 }
 
 export interface Manifest {
@@ -16,10 +18,12 @@ export interface Manifest {
 }
 export function stateDir(env?: NodeJS.ProcessEnv): string;
 export const SKILLS_ROOT: string;
+export const CLAUDE_SKILLS_STEP: string;
+export function isForkedSkill(name: string, root?: string): boolean;
 export function readTranscript(path: string | undefined): Record<string, unknown>[];
 export function buildManifest(entries: Record<string, unknown>[], notesDir: string, sessionId?: string): Manifest;
 export function summaryInstructions(manifest: Pick<Manifest, "taskNotes">): string;
 export function reloadContext(manifest: Manifest): string;
-export function lastBoundary(entries: Record<string, unknown>[]): { preTokens?: number; postTokens?: number };
+export function lastReplyTokens(entries: Record<string, unknown>[]): number | null;
 export function appendLog(path: string, line: string): boolean;
 export function homeArg(argv?: string[]): string | undefined;

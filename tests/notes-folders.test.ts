@@ -105,6 +105,26 @@ describe("notes folders: task notes live in tasks/ only", () => {
 			assert.equal(activeTaskNotes(notes, "s1", [history]), "");
 		});
 	});
+
+	test("a done file the session names is never the active one, even when it is the newest", () => {
+		withNotes((notes) => {
+			const current = path.join(notes, "tasks", "2026-12-06-current.md");
+			const closed = path.join(notes, "tasks", "2026-12-04-closed.md");
+			write(current, openTask("s1"));
+			write(closed, "# Closed\n\n- **Status:** done\n- **Sessions:** s1\n");
+			const later = new Date(Date.now() + 60_000);
+			fs.utimesSync(closed, later, later);
+			assert.equal(activeTaskNotes(notes, "s1", []), current);
+		});
+	});
+
+	test("a done file the session wrote last is not the active one", () => {
+		withNotes((notes) => {
+			const closed = path.join(notes, "tasks", "2026-12-04-closed.md");
+			write(closed, "# Closed\n\n- **Status:** done\n- **Sessions:** other\n");
+			assert.equal(activeTaskNotes(notes, "s1", [closed]), "");
+		});
+	});
 });
 
 describe("notes folders: the startup read list uses the new names", () => {
