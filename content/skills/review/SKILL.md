@@ -1,6 +1,6 @@
 ---
 name: review
-description: Independent review of the current change by a read-only reviewer in a separate context. Use before committing a non-trivial change, or when the owner asks for a review. Optional argument - the scope, such as a base ref (main), a commit range, or paths. The argument is a scope only, never a checklist.
+description: Independent review of the current change by a read-only reviewer in a separate context. Use after a heavy task, before a push or a pull request, or when the owner asks for a review. Optional argument - the scope, such as a base ref (main), a commit range, or paths. The argument is a scope only, never a checklist.
 argument-hint: "[base-ref | commit-range | paths]"
 context: fork
 agent: companion-agents:reviewer

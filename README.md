@@ -243,11 +243,13 @@ repository the companion follows your commit form, or asks before the first comm
 - **Task notes.** A task with more than a few steps gets a working file:
   the plan with step status, the decisions, and the pinned documents. The plan
   changes there first, then in the code.
-- **Review.** Before a non-trivial commit, the companion runs a read-only
-  reviewer in a separate context: the review skill on Claude Code
-  (`/companion-agents:review`) and Kiro CLI, `/review` or the `review` tool on
-  Pi. The reviewer cannot edit files or run shell writes. No gate checks the
-  verdict; the companion commits a non-trivial change after an `Approve`.
+- **Review.** After a heavy task (a Medium or Large study task, a diff over
+  about 300 lines, or a gate, hook, or security change) and before a push or
+  a pull request, the companion runs a read-only reviewer in a separate
+  context: the review skill on Claude Code (`/companion-agents:review`) and
+  Kiro CLI, `/review` or the `review` tool on Pi. The reviewer cannot edit
+  files or run shell writes. No gate checks the verdict; the companion pushes
+  non-trivial work after an `Approve`.
 - **Commits.** The companion commits finished tasks, pushes, and opens pull
   requests without a prompt. A force push, a deleted remote branch, a merge,
   or a release always asks you.

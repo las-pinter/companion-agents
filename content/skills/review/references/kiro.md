@@ -37,7 +37,7 @@ You are the companion. The review runs in a separate context with the
 
 - The reviewer is read-only. Its shell cannot write and it has no file-write
   tool.
-- No gate reads the verdict: a commit runs without a prompt. Commit only after
-  an `Approve`; a review that asked for changes needs the fixes, or the
-  owner's word, first.
+- No gate reads the verdict: a commit and a push run without a prompt. Push
+  non-trivial work only after an `Approve`; a review that asked for changes
+  needs the fixes, or the owner's word, first.
 - Never review your own change in place of the sub-agent.
