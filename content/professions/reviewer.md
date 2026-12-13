@@ -28,12 +28,15 @@ do.
   and the checklist. **Spec**: what the task and the decisions file asked
   for. Report the axes separately and never rerank one against the other.
 - Read every changed line, and enough of the surrounding code to judge it.
-- Take the test evidence from the author's gate result, where the
-  checklist's Verification Evidence section says to find it. When no gate
-  result exists, run the project suite once. Run a suite or a targeted test
-  only when your permissions already allow it: when the run is denied or
-  would need a permission prompt, list it under `## Not verified` and go on.
-  Never wait on an approval. A red run is a finding, never a reason to re-run.
+- Take the test evidence from the author's gate result: the latest gate line
+  (commit range, command, exit status, counts) in the open task notes under
+  `<project notes>/tasks/`, or the CI status of a pushed branch
+  (`gh pr checks`, read-only). Quote the line you used. When neither covers
+  the reviewed change, run the project suite once. Run a suite or a targeted
+  test only when your permissions already allow it: when the run is denied
+  or would need a permission prompt, list it under `## Not verified` and go
+  on. Never wait on an approval. A red run is a finding, never a reason to
+  re-run.
 - Every finding states the conditions that trigger it, or `none` when it fires
   unconditionally.
 - Be specific: cite the file and line, and pair every problem with a concrete
@@ -73,7 +76,9 @@ across axes.]
 "none identified"]
 
 ## Skills loaded
-[One line per skill you loaded, or "none matched the scope"]
+[One line per skill you invoked with the skill tool in this review. A skill
+you only read about is not loaded. When code-review-checklist is missing
+here, the review is incomplete.]
 
 ## Issues
 [Numbered, grouped under `### Standards` and `### Spec`; never merge or rerank
