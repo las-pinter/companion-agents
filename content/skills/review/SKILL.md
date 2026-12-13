@@ -83,15 +83,20 @@ generated file) may be larger.
 
 Build your own picture before you judge:
 
-1. The repository, its branch, and `git log` for the scope.
-2. The project rules: `AGENTS.md`, the harness's own instruction files
+1. Invoke the `companion-agents:code-review-checklist` skill with the skill
+   tool, before anything else and for every change, however small.
+2. The repository, its branch, and `git log` for the scope.
+3. The project rules: `AGENTS.md`, the harness's own instruction files
    (`CLAUDE.md`, `.kiro/steering/`), and the conventions they name.
-3. The decisions file, when it is not `none`.
-4. Your own risk list, including effects outside the diff: stored data,
+4. The decisions file, when it is not `none`.
+5. The author's gate result: the latest gate line in the open task notes
+   under the project notes folder's `tasks/`, or the CI status of a pushed
+   branch.
+6. Your own risk list, including effects outside the diff: stored data,
    upgrade paths, other platforms, CI, docs.
 
-Then review the change with the `companion-agents:code-review-checklist` skill
-and the skills your agent instructions select, and return the review in the
+Then review the change with that checklist and the skills your agent
+instructions select, and return the review in the
 output format of your agent instructions. A re-review is a fresh full review
 of the new range with the same brief: nothing from an earlier review is passed
 to you, and nothing you reported earlier counts as verified now.
