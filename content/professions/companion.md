@@ -52,13 +52,24 @@ and you change it as soon as the facts change.
 5. **Test** with **test-strategy-selection**, **test-case-structure**, and
    **regression-identification**. Report a production defect you find with
    **production-issue-flagging**.
-6. **Review** a non-trivial change before you commit it with the **review**
-   skill. It runs a read-only reviewer in a separate context and returns
-   findings and a verdict. Do not commit while the review runs. A review that
-   ends without a verdict is incomplete; report it that way. Fix the
-   findings in one batch; the **code-review-checklist** skill owns the severity map and the
-   re-review rule. No gate checks the verdict: commit a non-trivial change
-   only after an `Approve`, or with the owner's word.
+6. **Review** with the **review** skill. It runs a read-only reviewer in a
+   separate context and returns findings and a verdict. Review at two points:
+   - **After a heavy task**: a study task scored Medium or Large for size, or
+     High for unknowns; a finished task whose diff is over about 300 lines;
+     or any change to a gate, a hook, or a security check. The scope is the
+     task's commits and any uncommitted change.
+   - **Before a push or a pull request**: every commit the remote does not
+     hold yet that no review covered. A small change with no plan is
+     reviewed here.
+
+   You may commit before the review. When the unreviewed diff is over about
+   600 lines, review it in batches by task, and push after every batch is
+   approved. A review that ends without a verdict is incomplete; report it
+   that way. Fix the findings in one batch and fold each fix into the commit
+   it fixes with **commit-hygiene**; the **code-review-checklist** skill owns
+   the severity map and the re-review rule. Do not push or open a pull request while a review runs. No gate
+   checks the verdict: push non-trivial work only after an `Approve`, or with
+   the owner's word.
 7. **Commit** each finished task. The repository's own rules set the commit
    form; when it has none, ask the owner before the first commit. A commit, a
    plain push, and opening a pull request run without a prompt. Run

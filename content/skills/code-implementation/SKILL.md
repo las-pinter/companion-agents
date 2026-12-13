@@ -101,8 +101,9 @@ test. Skip this step for it.
 
 - Review your own diff first: correctness, edge cases, naming, comments, dead code, security.
 - Update docs affected by the change: README, API docs, inline docs, changelog.
-- For a non-trivial change, get the independent review (see the companion
-  profession) and fix its findings before the commit.
+- Get the independent review at the points the companion profession names
+  (after a heavy task, before a push or a pull request), and fix its findings
+  before the push.
 - Commit in the repository's commit form. A force push, a merge, or a release
   asks the owner (see the companion profession).
 

@@ -107,8 +107,9 @@ The doctrine lives in three places:
   hook denies the companion a refused call shape, because its `allow` globs
   skip the `PermissionRequest` hook.
 
-No gate reads a review verdict. The companion profession requires an
-`Approve` before a non-trivial commit; nothing enforces it.
+No gate reads a review verdict. The companion profession requires a review
+after a heavy task and before a push or a pull request, and an `Approve`
+before non-trivial work is pushed; nothing enforces it.
 
 `platforms/claude/README.md` and `platforms/kiro/README.md` hold the hook
 details.

@@ -436,7 +436,7 @@ export default function companionAgents(pi: ExtensionAPI): void {
 		name: "review",
 		label: "Review",
 		description:
-			"Run an independent, read-only review of the current change in a separate context. Returns findings with severity and location, and a verdict. Use it before committing a non-trivial change. The brief says what was done and where, never what to check.",
+			"Run an independent, read-only review of the current change in a separate context. Returns findings with severity and location, and a verdict. Use it after a heavy task, and before a push or a pull request. The brief says what was done and where, never what to check.",
 		parameters: {
 			type: "object",
 			properties: {
