@@ -187,7 +187,23 @@ Over-mocking couples tests to implementation — the #1 anti-pattern in test dou
   error handling, boundary input) and state the coverage assumptions.
 - Back every result claim with evidence: the exact command, the exit code, and
   the counts. Quote every failing test line. When a command did not run, say so.
-- Do not weaken a test to make it pass. See **production-issue-flagging**.
+- Do not weaken or bend a test to make it pass.
+
+## Production Code Issues
+
+When a test fails because of the production code, not the test, flag it in
+the report, one block per issue:
+
+``` text
+TESTABILITY ISSUE: <file:line> — <why the code cannot be tested as written>
+Recommendation: <the refactor that makes it testable>
+
+PRODUCTION BUG: <file:line> — <what is wrong>
+Failing behavior: <the test and what it shows>
+```
+
+When the fix is in the task's scope, add it to the plan as its own step, then
+fix it. When it is out of scope, ask the owner before you change it.
 
 ## File Length
 

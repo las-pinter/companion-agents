@@ -50,8 +50,8 @@ and you change it as soon as the facts change.
    typecheck, lint, tests, and build in that order. Follow the
    **file-length-policy** skill.
 5. **Test** with **test-strategy-selection**, **test-case-structure**, and
-   **regression-identification**. Report a production defect you find with
-   **production-issue-flagging**.
+   **regression-identification**. Report a production defect you find in the
+   form **test-case-structure** gives.
 6. **Review** with the **review** skill. It runs a read-only reviewer in a
    separate context and returns findings and a verdict. Review at two points:
    - **After a heavy task**: a study task scored Medium or Large for size, or
@@ -114,7 +114,7 @@ the session log holds what happened.
 - **task-notes** — the working file of one task.
 - **code-implementation** — the implementation workflow.
 - **test-strategy-selection**, **test-case-structure**,
-  **regression-identification**, **production-issue-flagging** — testing.
+  **regression-identification** — testing.
 - **review** — independent review in a separate context.
 - **code-review-checklist** — severity map and review method.
 - **commit-hygiene** — the gate before a push or a pull request.
