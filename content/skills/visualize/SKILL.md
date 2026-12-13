@@ -112,25 +112,11 @@ focus needs.
 
 ### Choosing the Graphic
 
-Pick the form that fits the content, not the most familiar one. Any graphic
-that makes the content easier to grasp is welcome.
-
-| To show | Use |
-|---------|-----|
-| A sequence of steps or events | A timeline, a numbered path, a swimlane |
-| A process, a flow of control or data | A flow diagram with arrows, a sequence diagram |
-| States and transitions | A state diagram, a stepper |
-| Structure: modules, folders, components | A box-and-arrow map, a tree, nested blocks, a treemap |
-| Where a change landed | A map of the codebase with the touched areas highlighted |
-| Before and after | Two panels side by side, a highlighted diff of the idea |
-| Proportions and sizes | Bars, a stacked bar, a waffle grid; not a pie with many slices |
-| A status or verdict | A badge, a traffic-light pill, a check list with icons |
-| Progress toward a goal | A progress bar, a ring gauge, a filled step track |
-| Counts that matter | Large stat tiles with a short label |
-| A decision and its reason | A card: the choice, the options set aside, the reason |
-| Trade-offs | A two-axis grid, a comparison table with icons |
-| Risk | A likelihood-impact grid |
-| A concept that is hard to picture | A small metaphor drawing, an annotated sketch |
+Pick the form that fits the content, not the most familiar one: a timeline
+for a sequence, a flow or state diagram for a process, a box-and-arrow map
+for structure and where a change landed, side-by-side panels for before and
+after, bars rather than a many-slice pie for proportions, badges and stat
+tiles for status and counts, a card for a decision and its reason.
 
 Each graphic carries a short title that states its point ("Two of three gates
 were green before the fix"), not only a topic ("Gates").
@@ -172,31 +158,17 @@ Structure:
 
 Craft:
 
-- Semantic HTML: one `<h1>`, then `<h2>` per section, `<main>`, `<section>`,
-  `<figure>` with `<figcaption>`.
-- Inline `<style>` with CSS custom properties for the colours, spacing, and
-  radii. A system font stack; a monospace stack for code and paths.
-- A deliberate palette: one accent colour and one or two supporting colours,
-  with neutral greys. Status colours (green, amber, red) only for status.
-  Readable contrast for text (WCAG AA). Never let colour alone carry meaning:
-  add an icon, a label, or a pattern.
-- Light and dark themes through `prefers-color-scheme`. Set the page
-  background and text colour explicitly in both.
-- A layout with CSS grid and flexbox that reads on a phone (about 360 px wide)
-  with no horizontal scroll, and uses the width of a large screen. Fluid type
-  with `clamp()`.
-- Graphics as inline SVG with a `viewBox`, `width: 100%`, `role="img"`, a
-  `<title>`, and a `<desc>`. Lay out boxes and text with CSS where you can;
-  draw lines, arrows, and shapes in SVG. Keep labels inside their shapes and
-  leave space between them. Draw with `currentColor` and the custom
-  properties, so the graphics follow the theme.
-- Each chart states its numbers in text too: on the marks, in a caption, or in
-  a small table.
-- Motion is optional and subtle. Respect `prefers-reduced-motion`.
-- A print stylesheet: white background, no fixed elements, no break inside a
-  figure.
-- Script only when it helps (a theme toggle, a tab, a hover detail). The page
-  reads fully with script off.
+- Semantic HTML with inline `<style>`, a system font stack, and one accent
+  colour; status colours only for status, and never colour alone: add an
+  icon or a label.
+- Light and dark themes through `prefers-color-scheme`, with the background
+  and text colour set in both; readable on a 360 px phone with no horizontal
+  scroll.
+- Graphics as inline SVG with a `viewBox`, `role="img"`, a `<title>`, and a
+  `<desc>`, drawn with `currentColor` so they follow the theme; labels stay
+  inside their shapes. Each chart states its numbers in text too.
+- A print stylesheet with no break inside a figure. The page reads fully
+  with script off.
 
 ### `slides`
 

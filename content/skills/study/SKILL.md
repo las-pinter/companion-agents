@@ -5,36 +5,21 @@ description: Writes and maintains one study document (goal, decisions, tasks wit
 
 # Study
 
-## Purpose
+One study per feature holds the goal, the settled decisions, the tasks, the
+risks, and the acceptance criteria. Load this skill with **interview** at its
+first round: create the study then and fill it in after each round, so a
+compaction loses no settled decision.
 
-Write one study per feature. The study holds the goal, the settled decisions,
-the tasks, the risks, and the acceptance criteria. It is the only study
-document.
+## Location
 
-## When to Load
+Write `study.md` in `<project notes>/studies/YYYY-MM-DD-<slug>/` (date from the
+`date` command; a plain kebab-case slug with no date in it). One folder and
+one document per feature. Do not edit another study's files unless the task
+names that study. The **project-notes** skill owns the path, the
+`status.md` stage rules and the reopen, the caps, and the `studies/index.md`
+format.
 
-Load this skill with the **interview** skill, at its first round. Load the
-two skills as one unit. The study is the record of the interview: create it
-at the first round and fill it in after each round, so a compaction loses no
-settled decision.
-
-## One Document
-
-- One study folder per feature: `studies/YYYY-MM-DD-<slug>/`.
-- One study document: `studies/YYYY-MM-DD-<slug>/study.md`.
-- The **project-notes** skill owns the `status.md` stage rules, including the
-  reopen.
-- Use the `date` command for the date. Use a plain kebab-case slug with no date
-  inside it.
-
-## Storage
-
-Write the study to
-`<USER_HOME>/agent-notes/project-notes/<project>/studies/YYYY-MM-DD-<slug>/study.md`.
-The **project-notes** skill owns `<USER_HOME>`, `<project>`, and the folder
-layout.
-
-## Document Skeleton
+## Skeleton
 
 ```markdown
 # YYYY-MM-DD - <Feature> - Study
@@ -51,132 +36,61 @@ layout.
 
 ### Decisions
 
-The `## Decisions` section holds the interview record. One entry per question:
-
-- the question;
-- the owner's answer;
-- the decision;
-- the date.
-
-Keep the question numbers stable. Do not delete a deferred question.
+The interview record, one entry per question: the question, the owner's
+answer, the decision, and the date. Keep the question numbers stable; do not
+delete a deferred question.
 
 ### Tasks
 
-The `## Tasks` section holds one table. Columns:
+One table: `| # | Task | Depends On | Complexity | Acceptance |`
 
-`| # | Task | Depends On | Complexity | Acceptance |`
-
-- **Depends On** names earlier task numbers, or `—` for none.
-- **Acceptance** is a verifiable condition, not "works correctly".
-- Every task is independently completable.
+- **Depends On** names earlier task numbers, or `—`.
+- **Acceptance** is a verifiable condition (a status code, a number, an
+  output), not "works correctly".
+- Every task is independently completable. A task with a blocking unknown
+  gets an investigation task before it.
 
 ### Complexity Scale
 
-Score a task by two axes: size and unknowns.
+Score each task on two axes, written `size / unknowns` (for example
+`Medium / Low`), or `unknown` when you cannot estimate. The companion's
+review trigger reads this score.
 
-- **Size** — the files or areas the task touches:
-  - **Small** — one file or one function.
-  - **Medium** — a few files in one area.
-  - **Large** — many files, or more than one area.
-- **Unknowns** — what is not known yet:
-  - **None** — every step is clear.
-  - **Low** — one question with an obvious answer.
-  - **Medium** — a few questions or an unverified assumption.
-  - **High** — a blocking unknown. Add an investigation task first.
-
-Write the estimate as `size / unknowns`, for example `Medium / Low`. When you
-cannot estimate either axis with confidence, mark the task `unknown`.
-
-### Task-Splitting Patterns
-
-| Work Type | Split Pattern |
-|-----------|---------------|
-| Feature | One task per user-facing action, end to end. |
-| Bugfix | Reproduce, find the cause, fix, add a regression test. |
-| Refactor | One task per module. Keep the system working at each step. |
-| Integration | Split by contract boundary: connect, handle errors, then monitor. |
-
-Stop splitting a task when it is estimable, verifiable, independent, has one
-responsibility, and has no unknowns. If a task has unknowns, add a small
-investigation task before it.
-
-### Working From the Study
-
-The task table is the work list. Work the tasks in dependency order. Mark a
-task done in `status.md` when its acceptance condition holds and its commit
-exists. When a task turns out wrong or incomplete, change the study first,
-then the code.
-
-### Acceptance Criteria
-
-| Weak | Strong |
-|------|--------|
-| "Works correctly" | "Login returns 200 and a JWT for valid credentials" |
-| "Fast enough" | "The API answers within 200 ms at p95" |
-| "Handles errors" | "Invalid input returns 400 with `{error: string}`" |
+- **Size:** Small (one file or function), Medium (a few files in one area),
+  Large (many files, or more than one area).
+- **Unknowns:** None, Low (one question with an obvious answer), Medium (a few
+  questions or an unverified assumption), High (a blocking unknown).
 
 ### Risks
 
-The `## Risks` section holds a risk register table:
+One table: `| Risk | Score | Mitigation |`. Score each risk Low, Medium, High,
+or Critical by likelihood and impact. A mitigation says what, when, and who.
+A Critical risk blocks the study until mitigated; a High risk needs a
+mitigation plan; flag both for the owner. A Medium risk is mitigated or
+accepted; a Low risk is noted.
 
-`| Risk | Type | Score | Impact | Mitigation |`
+For three or more tasks, mark the critical path: the longest dependency chain.
 
-- **Type:** internal, external, implicit, or operational.
-- **Score:** likelihood times impact. Likelihood is Rare, Unlikely, Possible,
-  Likely, or Almost Certain. Impact is Negligible, Minor, Moderate, Major, or
-  Critical. The product gives Low, Medium, High, or Critical.
-- **Mitigation:** state what, when, and who. "Hope it works" is not a
-  mitigation.
+## Working From the Study
 
-Required action by score:
-
-- **Critical** — blocks the study until mitigated. Flag for owner review.
-- **High** — needs a mitigation plan. Flag for owner review.
-- **Medium** — needs a mitigation or an accepted risk.
-- **Low** — note it and move on.
-
-For three or more tasks, name the **critical path**: the longest dependency
-chain. A delay on that chain delays the study. Mark it.
+Work the tasks in dependency order. Mark a task done in `status.md` when its
+acceptance condition holds and its commit exists. When a task turns out wrong
+or incomplete, change the study first, then the code.
 
 ## Side Documents
 
-- You may add clearly named `.md` files beside `study.md`.
-- A `reverse_engineering/` subfolder holds code inspection or
-  reverse-engineering results.
-- List every side document in `status.md`.
-- Reference every side document from `study.md`.
-- Do not copy the study into a side document. Move detail out and link it.
+Clearly named `.md` files beside `study.md` hold detail moved out of it;
+`reverse_engineering/` holds code-inspection results. List each in
+`status.md` and link it from `study.md`. A side document never repeats the
+study.
 
-## Caps, Status, and Index
+## Before Acceptance
 
-Follow the **project-notes** skill: it owns the caps, the `status.md` rules, and
-the `studies/index.md` format.
+Present the study to the owner only when:
 
-## Quality Gate
-
-Present a study to the owner for acceptance only when every line is true.
-
-- [ ] The title and date are set.
-- [ ] The goal states the problem, the users, and the success measures.
-- [ ] Every task has an acceptance condition and a complexity estimate.
-- [ ] Dependencies are mapped with no circular chain.
-- [ ] At least one risk is listed, or "None identified".
-- [ ] Every High or Critical risk has a mitigation.
-- [ ] The critical path is named when the study has three or more tasks.
-- [ ] No `[NEEDS CLARIFICATION]` marker remains.
-- [ ] A developer can start work with no follow-up questions.
-- [ ] The document contains no persona or theme language.
-
-## Rules
-
-- One folder, one document. Do not make a second folder for the same feature.
-- Do not write a task that hides an unknown. Add an investigation task.
-- Do not edit another study's files unless the task names that study.
-- Do not write a side document that repeats the study.
-
-## Related Skills
-
-- **interview** — Owns the frontier rounds and the
-  decisions record. Load with this skill.
-- **project-notes** — Shared, persona-free project
-  context. Load with this skill.
+- every task has an acceptance condition and a complexity score, and the
+  dependencies have no cycle;
+- every High or Critical risk has a mitigation;
+- no `[NEEDS CLARIFICATION]` marker remains, and work can start with no
+  follow-up question;
+- the text follows **persona-free-documents**.

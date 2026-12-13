@@ -33,8 +33,9 @@ Model the request as a tree of decisions.
    architectural decision with no obvious answer, and an "I don't know"
    answer. Both get 2 to 3 options with trade-offs.
 4. Never put two dependent questions in the same round.
-5. Settle the answers into the study on disk before the next round.
-   Recompute the frontier.
+5. Settle the answers into the study on disk before the next round, so a
+   compaction loses nothing; re-read the study when the context no longer
+   holds it. Recompute the frontier.
 6. Repeat until the frontier is empty.
 
 ## Facts vs Decisions
@@ -63,12 +64,6 @@ After each round, write into the study document:
 - each open item.
 
 The study document is the living record. See the **study** skill.
-
-## Memory
-
-The study on disk is the record of the interview. Context can be compacted
-between rounds, so write each round into the study before you ask the next one,
-and re-read the study when the context no longer holds it.
 
 ## Handling "I don't know"
 
