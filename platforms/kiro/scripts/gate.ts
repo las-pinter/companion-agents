@@ -12,6 +12,11 @@
  *   pretool (reviewer)      PreToolUse: block every history, publish, or write
  *                           segment, and every risky form, the gate can see.
  *                           Reads pass.
+ *   pretool (companion)     PreToolUse: block a refused call shape
+ *                           (platforms/shared/shell/shape.ts: an inline script
+ *                           edit, a shell file write, a commit or remote
+ *                           command chained with other work). Everything else
+ *                           passes to the permission hook.
  *
  * A git command is allowed only when every segment is history or an inert
  * support part; one ungated segment next to it leaves the call to Kiro's
@@ -25,6 +30,7 @@ import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { riskyForm } from "../../shared/shell/danger.ts";
 import { gateCommand, insideDir, SUPPORT, UNGATED, type GateHit, type Hit } from "../../shared/shell/gates.ts";
+import { shapeViolation } from "../../shared/shell/shape.ts";
 import { projectDir } from "../../shared/notes/notes-paths.ts";
 import { appendDecision } from "./state.ts";
 import { kiroHome as resolveKiroHome, stateDir as stateDirOf } from "./paths.ts";
@@ -96,6 +102,11 @@ export function commandDecision(profile: AgentProfile, command: string, ctx: Gat
 		return { verdict: "allow", reason: "no gated segment" };
 	}
 
+	// A refused call shape is denied before any ask: the companion's allow
+	// globs (`sed *`, `cat *`, `tee *`) skip the permission prompt, so only the
+	// PreToolUse hook can stop it, and the reason tells the agent what to use.
+	const shape = shapeViolation(command);
+	if (shape !== null) return { verdict: "deny", reason: shape.reason };
 	// A risky form asks even beside git work, so the `ask` rule it matches is
 	// never answered by this hook, and the owner sees which form it is.
 	if (risky !== null) return { verdict: "ask", reason: riskyAsk(risky) };
@@ -164,6 +175,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
 	};
 	const decision = hookDecision(profile, input, ctx);
 	if (!decision) process.exit(0);
+	// The companion's PreToolUse hook only blocks a refused call shape; every
+	// other verdict belongs to its PermissionRequest hook, which logs it.
+	if (mode === "pretool" && profile === "companion" && decision.verdict !== "deny") process.exit(0);
 	const tool = typeof input.tool_name === "string" ? input.tool_name : "shell";
 	const toolInput = input.tool_input && typeof input.tool_input === "object" ? (input.tool_input as Record<string, unknown>) : {};
 	logDecision(profile, tool, typeof toolInput.command === "string" ? toolInput.command : "", decision, ctx);

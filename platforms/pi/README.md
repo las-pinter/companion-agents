@@ -72,7 +72,7 @@ user enabled (MCP, other extensions) stay enabled.
 | --- | --- |
 | `session_start` | Resolve the profile, the theme, and the notes folder; set the tools; load the policy; show the footer. A bad theme or an unreadable policy refuses the agent and says why. |
 | `before_agent_start` | Set the `profession`, `persona`, and `platform` prompt sections (Pi diffs them, so the cached prefix survives), and send the read list, naming the session id, as one message on the first run and after a compaction. |
-| `tool_call` | The gate. Allow, ask with `ctx.ui.select`, or block. A deny from the hook wins; there is no second permission system under it. A commit, a plain push, and `gh pr create` run with no review check; a force push, a ref deletion, another `gh pr` / `release` / `run` write, and a risky form (`sed -i`, `node -e`, a `curl` upload, ...) ask. A commit chain whose other parts are inert (a session cd, a read, a formatter, a pipe filter, a quoted commit heredoc) passes for the companion; Pi's local-shell allowance is unchanged, so the cd rule adds no ask here. |
+| `tool_call` | The gate. Allow, ask with `ctx.ui.select`, or block. A deny from the hook wins; there is no second permission system under it. A commit, a plain push, and `gh pr create` run with no review check; a force push, a ref deletion, another `gh pr` / `release` / `run` write, and a risky form (`sed -i`, `node -e`, a `curl` upload, ...) ask. A refused call shape (`platforms/shared/shell/shape.ts`: an inline script edit, a shell file write, a commit or push beside a command that is not git, a `gh` / `curl` / `wget` beside anything but a read filter) is denied to the companion with a reason, after the write-place rule; a policy-file rule still comes first. Pi's local-shell allowance is unchanged otherwise, so the cd rule adds no ask here. |
 | `session_before_compact` | Build the reload manifest from the branch and save it, then let Pi summarize with the manifest's focus. |
 | `session_compact` | Record the compaction, fold the task log at its cap into `<name>.history.md`, and send the reload list at once: steered mid-run, stored when idle. |
 | `session_shutdown` | On `quit`, start the detached session-log writer when the session has no entry. |
@@ -229,8 +229,10 @@ hit wins:
    deletion, another publish, or a risky form, and writes inside the project
    and the notes; the reviewer is read-only and is denied the risky forms.
 
-A shell redirect is a write: `> out.log` inside the project is allowed, `>
-~/.bashrc` is denied, and a redirect into a gate file is denied by the floor.
+A shell redirect is a write: `> ~/.bashrc` is denied by the place rule, a
+redirect into a gate file is denied by the floor, and for the companion
+`> out.log` inside the project is denied by the call-shape rule, which sends
+file changes to the edit and write tools.
 One quoted data heredoc (`cat`, `tee`, or a `python`/`node` stdin script) that
 is the whole command is judged by its header, as the shared gate judges it: the
 header decides which files the shell opens, and a path in the body names none.
@@ -239,7 +241,8 @@ scanned as commands, so a redirect, a write command, or a path word in the body
 can deny whenever any part of the text counts as a write.
 Two limits: the floor still reads the raw body for its own patterns (a secret
 word, a gate-file redirect, a remote script piped to a shell), and a `python` or
-`node` body runs as code, which no rule inspects.
+`node` body runs as code, which only the call-shape rule reads, for a file
+write.
 
 A write word is resolved as a literal path: a `$VAR`, a backtick, or a `~user`
 form is not expanded, so the place rule cannot see where it lands. `AGENTS.md`

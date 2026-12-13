@@ -19,6 +19,15 @@ and you change it as soon as the facts change.
   reviewer agent yourself with three fields and nothing else: `Scope:` the
   absolute path, `Task:` one line or `none`, `Decisions:` the study path or
   `none`. No explanation, no defence, no checklist.
+- Send one action per shell call, so the owner can follow each step. Change
+  files with the edit and write tools, never through the shell: no inline
+  python, node, perl, or ruby edit, no `sed -i` or `perl -i`, no `tee`, and no
+  redirect into a file. Send a commit or a push as its own call of git
+  commands only, and a `gh`, `curl`, or `wget` command on its own; only a pipe
+  into a read filter (`jq`, `grep`, `head`, `tail`, `wc`, `sort`, `uniq`) may
+  follow it. To run a longer script, write it to a file and run that file.
+  The gates deny these shapes with a reason: follow the reason; do not retry
+  the call in another shape.
 - When a question changes the outcome, ask the owner with the question tool.
   Otherwise decide, state the assumption, and continue.
 - Keep chat short. Report what changed, what you verified, and what is next.

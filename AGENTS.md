@@ -59,8 +59,10 @@ The doctrine lives in three places:
   `platforms/shared/shell/` and is shared with the Pi gate
   (`platforms/pi/scripts/policy.ts`) and the Kiro gate, so the adapters cannot
   drift apart. The companion runs any git command, a plain `git push`, and
-  `gh pr create` / `gh pr new` with no prompt when every other part of the
-  command is inert: a `cd` into the session working
+  `gh pr create` / `gh pr new` with no prompt when the call-shape rule (below)
+  passes it and every other part of the command is inert. A call with
+  `git commit` or `git push` holds only git commands, so the inert parts
+  apply to other git work: a `cd` into the session working
   directory or an additional working directory (the recommended settings list
   the notes folder as one); a plain read-only git command (`status`,
   `diff`, `log`, `show`, and the other local read verbs; `grep`, `cat-file`,
@@ -76,14 +78,22 @@ The doctrine lives in three places:
   global option, an upload-pack
   or transport helper URL, a merge strategy, a git verb that runs another
   program, writes config, or reaches a remote, and any wrapped or substituted
-  command ask, and so does a history command with an output redirect to a
-  file. A risky form of an everyday command (`platforms/shared/shell/danger.ts`:
-  `find -exec`, `sed -i`, `awk` `system()`, `node -e`, `xargs rm`, a `curl`
-  upload or output, `git reflog expire`, a `kubectl` secret read) asks too. A
-  `tee`, an output redirect on any other command, or a `cd` outside
-  those directories removes the allowance, so Claude Code's own flow decides.
-  Every other plugin agent is denied all of these and every shell write the
-  hook can see.
+  command ask. A risky form of an everyday command
+  (`platforms/shared/shell/danger.ts`: `find -exec`, `awk` `system()`,
+  `node -e`, `xargs rm`, a `curl` upload or output, `git reflog expire`, a
+  `kubectl` secret read) asks too. A `cd` outside those directories removes
+  the allowance, so Claude Code's own flow decides. Every other plugin agent
+  is denied all of these and every shell write the hook can see.
+- The call-shape rule `platforms/shared/shell/shape.ts`, which all three
+  gates apply to the companion as a deny with a reason that names the fix:
+  an inline python / node / perl / ruby program (a heredoc body, `-c`, `-e`)
+  whose text writes a file; a shell file write (`sed -i`, `perl -i`, `tee`,
+  an output redirect to any file, `/tmp` included; `2>&1` and `> /dev/null`
+  pass); a `git commit` or `git push` beside any command that is not git; and
+  a `gh`, `curl`, or `wget` command beside anything but a read filter (`jq`,
+  `grep`, `head`, `tail`, `wc`, `sort`, `uniq`). A quoted heredoc that feeds
+  `git commit -F -` and a script file run by path pass. In Claude Code auto
+  mode a hook `ask` runs unseen, so only a deny reaches the agent.
 - The Pi gate `platforms/pi/scripts/policy.ts` gives the same verdicts from
   the same classification, with its own floors and policy files.
 - The Kiro gate `platforms/kiro/scripts/gate.ts`, for `ca-companion` and
@@ -93,7 +103,9 @@ The doctrine lives in three places:
   (`platforms/kiro/install.ts`, lists in `platforms/kiro/rules.ts`) carries a
   text approximation of the same risky forms as `ask` globs. A PreToolUse hook denies the reviewer every
   shell write and risky form the gate can see and every command that writes
-  history or publishes; reading git history is allowed.
+  history or publishes; reading git history is allowed. A second PreToolUse
+  hook denies the companion a refused call shape, because its `allow` globs
+  skip the `PermissionRequest` hook.
 
 No gate reads a review verdict. The companion profession requires an
 `Approve` before a non-trivial commit; nothing enforces it.
@@ -114,10 +126,13 @@ Kiro risky-form globs match text, so they also catch harmless commands
 (`curl https://x/api-docs` matches `curl *-d*`); that costs a prompt. They
 can also miss a form the shared classifier reads (an odd quoting, a flag
 cluster), and Kiro then runs it under the broad `allow` of its program (`sed
-*`, `node *`, `curl *`) without calling the gate hook. The Kiro companion's
-`cp *`, `mkdir *`, `tee *`, `echo *`, and `cat *` allows carry no path limit,
-so a shell write or a redirect can land outside the `fs_write` paths (the
-issue #46 set, by owner choice). The
+*`, `node *`, `curl *`) without calling the permission hook; the call-shape
+PreToolUse hook still runs. The Kiro companion's `cp *` and `mkdir *` allows
+carry no path limit, so a shell copy can land outside the `fs_write` paths
+(the issue #46 set, by owner choice). The call-shape rule reads words, not a
+program: inline code that builds a write from parts, or a write through a
+script file run by path (owner choice: its text was shown in a write-tool
+call), passes. The
 additional working directories come from the settings files
 (`permissions.additionalDirectories`), because a hook input carries only
 `cwd`; a repository-controlled `.claude/settings.json` can therefore add a
@@ -126,7 +141,9 @@ runs the configuration and plugins its arguments name. The Pi companion keeps
 its broader local-shell allowance, so the cd rule decides the Claude and Kiro
 verdicts. A `python` or `node` heredoc body runs as code that no rule reads as
 commands, though the Pi floor still reads its own patterns in it (a secret
-word, a gate-file redirect, a remote script piped to a shell): the Pi companion runs it with no prompt, the Pi reviewer denies it, the
+word, a gate-file redirect, a remote script piped to a shell), and the
+call-shape rule denies the companion a body that writes a file. Any other
+body: the Pi companion runs it with no prompt, the Pi reviewer denies it, the
 Kiro companion is asked, the Kiro reviewer is allowed it, and Claude Code's own
 flow decides. The Pi write-place rule resolves a write word as a literal path,
 so a `$VAR`, a backtick, or a `~user` word there is not expanded and the rule
