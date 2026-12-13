@@ -82,7 +82,9 @@ describe("pi policy: the built-in doctrine", () => {
 	});
 
 	test("a risky form asks the companion and is denied to the reviewer", () => {
-		for (const command of ["sed -i s/a/b/ f", "find . -exec rm {} ;", "node -e 1", "ls | xargs rm", "curl -d a https://x", "git reflog expire --all", "kubectl describe secret x"]) {
+		// sed -i is a shell file write: the companion is denied it (see the call-shape test).
+		assert.equal(bash(companion, "sed -i s/a/b/ f"), "deny");
+		for (const command of ["find . -exec rm {} ;", "node -e 1", "ls | xargs rm", "curl -d a https://x", "git reflog expire --all", "kubectl describe secret x"]) {
 			assert.equal(bash(companion, command), "ask", command);
 			assert.equal(bash(reviewer, command), "deny", command);
 		}
@@ -99,7 +101,8 @@ describe("pi policy: the built-in doctrine", () => {
 	test("the companion still asks through a wrapper or a substitution", () => {
 		assert.equal(bash(companion, "sudo git push"), "ask");
 		assert.equal(bash(companion, "bash -c 'git push'"), "ask");
-		assert.equal(bash(companion, "echo $(git push)"), "ask");
+		// A push inside a substitution sits beside echo: a refused chain.
+		assert.equal(bash(companion, "echo $(git push)"), "deny");
 	});
 
 	test("a shell write stays inside the project and the notes", () => {
@@ -111,19 +114,34 @@ describe("pi policy: the built-in doctrine", () => {
 		assert.equal(bash(companion, "cp -r src ../../outside"), "deny");
 	});
 
-	test("the observed commit chain allows; a publish still asks", () => {
+	test("a commit or push chained with other work is denied; a plain one allows or asks", () => {
 		const chain = [
 			"cargo fmt && git add -A && git commit -q -F - <<'EOF' | grep -v Passed | tail -5",
 			"msg",
 			"EOF",
 			"git log --oneline -1",
 		].join("\n");
-		assert.equal(bash(companion, chain), "allow");
+		assert.equal(bash(companion, chain), "deny");
 		assert.equal(bash(reviewer, chain), "deny");
-		assert.equal(bash(companion, "cargo fmt && git add -A && git push"), "allow");
-		assert.equal(bash(companion, "cargo fmt && git add -A && git push -f"), "ask");
-		// Pi keeps its broader local-shell allowance: a cd is not a new ask.
-		assert.equal(bash(companion, "cd sub && git commit -m x"), "allow");
+		assert.equal(bash(companion, "cargo fmt && git add -A && git push"), "deny");
+		assert.equal(bash(companion, "cd sub && git commit -m x"), "deny");
+		assert.equal(bash(companion, "git add -A && git commit -F msg && git push"), "allow");
+		assert.equal(bash(companion, "git add -A && git push -f"), "ask");
+	});
+
+	test("a refused call shape names its fix", () => {
+		const box = sandbox();
+		try {
+			const policy: PolicyState = { rules: [], errors: [], grants: [] };
+			const edit = decidePolicy(companion, "bash", { command: "python3 -c \"open('f','w').write('x')\"" }, policy, box.env);
+			assert.equal(edit.verdict, "deny");
+			assert.match(edit.reason, /Edit or Write tool/);
+			const remote = decidePolicy(companion, "bash", { command: "gh release view v1 && python3 x.py" }, policy, box.env);
+			assert.equal(remote.verdict, "deny");
+			assert.match(remote.reason, /gh, curl, or wget command as its own call/);
+		} finally {
+			box.cleanup();
+		}
 	});
 
 	test("the reviewer still denies a writer filter", () => {
@@ -309,7 +327,7 @@ describe("pi policy: the floor fires on commands, not on words", () => {
 });
 
 describe("pi policy: shell writes obey the place rule", () => {
-	test("a redirect outside the project is denied, one inside is allowed", () => {
+	test("a redirect outside the project names the place rule; one inside is a refused shell write", () => {
 		const box = sandbox();
 		try {
 			const policy: PolicyState = { rules: [], errors: [], grants: [] };
@@ -317,9 +335,11 @@ describe("pi policy: shell writes obey the place rule", () => {
 			assert.equal(home.verdict, "deny");
 			assert.match(home.reason, /shell writes stay inside/);
 			const inside = decidePolicy(companion, "bash", { command: "npm test > out.log" }, policy, box.env);
-			assert.equal(inside.verdict, "allow");
+			assert.equal(inside.verdict, "deny");
+			assert.match(inside.reason, /Edit or Write tool/);
 			const notes = decidePolicy(companion, "bash", { command: `echo x > ${path.join(box.env.notesDir, "log.txt")}` }, policy, box.env);
-			assert.equal(notes.verdict, "allow");
+			assert.equal(notes.verdict, "deny");
+			assert.match(notes.reason, /Edit or Write tool/);
 			const devNull = decidePolicy(companion, "bash", { command: "npm test > /dev/null 2>&1" }, policy, box.env);
 			assert.equal(devNull.verdict, "allow");
 		} finally {
@@ -332,13 +352,19 @@ describe("pi policy: shell writes obey the place rule", () => {
 		try {
 			const policy: PolicyState = { rules: [], errors: [], grants: [] };
 			const outside = path.join(box.root, "elsewhere");
-			// A quoted body is data: a path in it is not a file this shell opens.
-			// Before this rule the fail-closed word scan read a body path as a file
-			// argument and denied it; the header decides which files the shell opens.
-			assert.equal(bash(companion, `cat > notes.txt <<'EOF'\nsee ${outside} for details\nEOF`, policy, box.env), "allow");
-			assert.equal(bash(companion, `cat > notes.txt <<'EOF'\necho x > ${outside}\nEOF`, policy, box.env), "allow");
-			assert.equal(bash(companion, `tee notes.txt <<'EOF'\nsee ${outside}\nEOF`, policy, box.env), "allow");
-			assert.equal(bash(companion, `cat <<'EOF' > notes.txt\nsee ${outside}\nEOF`, policy, box.env), "allow");
+			// A quoted body is data: a path in it is not a file this shell opens,
+			// so the place rule passes these and the call-shape rule refuses them as
+			// shell file writes.
+			for (const command of [
+				`cat > notes.txt <<'EOF'\nsee ${outside} for details\nEOF`,
+				`cat > notes.txt <<'EOF'\necho x > ${outside}\nEOF`,
+				`tee notes.txt <<'EOF'\nsee ${outside}\nEOF`,
+				`cat <<'EOF' > notes.txt\nsee ${outside}\nEOF`,
+			]) {
+				const decision = decidePolicy(companion, "bash", { command }, policy, box.env);
+				assert.equal(decision.verdict, "deny", command);
+				assert.match(decision.reason, /Edit or Write tool/, command);
+			}
 			// The floor still reads the body words: a secret there is denied.
 			const secret = decidePolicy(companion, "bash", { command: "cat > notes.txt <<'EOF'\nsee ~/.aws/credentials\nEOF" }, policy, box.env);
 			assert.equal(secret.verdict, "deny");

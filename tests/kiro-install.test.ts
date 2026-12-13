@@ -157,6 +157,9 @@ describe("kiro install: a fresh install", () => {
 			assert.match(command, /session-log-end\.ts/);
 			assert.match(command, /--kiro-home=/);
 			assert.match(command, /--kiro-cli=/);
+			// The allow globs skip the permission hook, so the call-shape gate runs before every tool call.
+			const pre = (agent.hooks as Array<Record<string, unknown>>).find((hook) => hook.trigger === "PreToolUse");
+			assert.match(String((pre?.action as Record<string, unknown>).command), /gate\.ts.*pretool.*companion/);
 			const rules = (agent.permissions as { rules: Array<Record<string, unknown>> }).rules;
 			assert.equal(rules[0].effect, "deny", "a deny rule comes first");
 			const shell = rules.find((rule) => rule.capability === "shell" && rule.effect === "allow");

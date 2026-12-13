@@ -27,6 +27,11 @@
 //   find -exec, sed -i, awk system, node -e, xargs rm, curl -d / -o,
 //   git reflog expire, kubectl secret reads)
 //                     companion: ask; every other agent: deny
+//   a refused call shape (platforms/shared/shell/shape.ts: an inline python /
+//   node / perl / ruby edit, a shell file write, a git commit or push beside
+//   a command that is not git, a gh / curl / wget beside anything but a read
+//   filter)
+//                     companion: deny, with a reason that names the fix
 //
 // The reviewer is read-only: it has no Edit or Write tool (its agent file),
 // and this hook denies it every shell write it can see.
@@ -61,6 +66,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { riskyForm } from "../../shared/shell/danger.ts";
 import { gateCommand, insideDir, SUPPORT, UNGATED, type GateHit } from "../../shared/shell/gates.ts";
+import { shapeViolation } from "../../shared/shell/shape.ts";
 import { sessionDirs } from "./session-dirs.ts";
 
 
@@ -139,6 +145,13 @@ export function decide(input: HookInput, additionalDirs: string[] = []): Decisio
 	if (risky !== null) {
 		const verdict: Verdict = profession === "companion" ? "ask" : "deny";
 		decisions.push({ verdict, reason: verdict === "ask" ? riskyAsk(risky) : WRITE_DENY });
+	}
+	// A refused call shape (an inline script edit, a shell file write, a
+	// commit or remote command chained with other work) is denied, because in
+	// auto mode an ask runs unseen and only a deny reason reaches the agent.
+	if (profession === "companion") {
+		const shape = shapeViolation(command);
+		if (shape !== null) decisions.push({ verdict: "deny", reason: shape.reason });
 	}
 	const decision = strongest(decisions, profession);
 	// A hook allow skips Claude Code's prompt for the whole command, so allow

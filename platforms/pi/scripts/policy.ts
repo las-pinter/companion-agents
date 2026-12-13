@@ -14,7 +14,8 @@
  *   4. doctrine    the built-in defaults for the profile: git history, a plain
  *                  push, and `gh pr create` are allowed for the companion;
  *                  publish and a risky form (sed -i, node -e, curl -d, ...)
- *                  ask; the reviewer is read-only; writes stay inside the
+ *                  ask; a refused call shape (shared/shell/shape.ts) is
+ *                  denied; the reviewer is read-only; writes stay inside the
  *                  project and the notes
  *
  * Candidate strings a rule or floor sees:
@@ -35,6 +36,7 @@ import type { Profile } from "./profile.ts";
 import { expandHome, insideDir, realOrResolved } from "../../shared/paths.ts";
 import { redirectTargets } from "../../shared/shell/scan.ts";
 import { riskyForm } from "../../shared/shell/danger.ts";
+import { shapeViolation } from "../../shared/shell/shape.ts";
 
 export type Verdict = "allow" | "ask" | "deny";
 export type RuleScope = "user" | "project";
@@ -374,6 +376,12 @@ export function doctrineDecision(profile: Profile, tool: string, input: Record<s
 				matched: outside,
 			};
 		}
+		// A refused call shape (an inline script edit, a shell file write, a
+		// commit or remote command chained with other work) is denied; the
+		// reason names the tool or the plain shape to use instead. The place
+		// rule above keeps its own reason for a write outside the project.
+		const shape = shapeViolation(command);
+		if (shape !== null) return { verdict: "deny", reason: shape.reason, source: "doctrine", matched: command };
 		if (hits.includes("publish")) {
 			return { verdict: "ask", reason: gateReason("publish"), source: "doctrine", matched: command };
 		}

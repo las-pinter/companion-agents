@@ -19,7 +19,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decide } from "../platforms/claude/scripts/doctrine.ts";
-import { riskyForm } from "../platforms/shared/shell/danger.ts";
 import { shellWords } from "../platforms/shared/shell/gates.ts";
 import { parseShellCommand } from "../platforms/shared/shell/shell-parse.ts";
 
@@ -166,8 +165,6 @@ const ASKED = [
 	"git config --remove core.x",
 	"git fetch-pack --upload-pack='touch x' origin",
 	"git send-pack ext::sh origin main",
-	// A dup redirect to a word that is not a plain fd writes a file.
-	"git commit -m m >&0file",
 	// Transport helper URLs and merge strategies run a program of the caller's choice.
 	"git pull ext::sh origin",
 	"git pull 'ext::sh -c touch% /tmp/x' main",
@@ -203,12 +200,8 @@ const DISGUISED_HISTORY = [
 	"xargs -n 1 git add < files",
 	"bash -c 'git push origin main'",
 	"bash -c 'git commit -m x'",
-	"sh -lc \"cd /r && git commit -m x\"",
-	"echo $(git commit -m x)",
 	"echo `git add .`",
-	"git commit -m \"$(date)\"",
 	"(git commit -m x)",
-	"cat notes | (git commit -F -)",
 	"{ git add .; }",
 	"git commit -m $MSG",
 	"git commit $ARGS",
@@ -216,11 +209,23 @@ const DISGUISED_HISTORY = [
 	"git add *",
 	"git add src/*.ts",
 	"git add {a,b}",
+	"! git commit -m m",
+];
+
+/**
+ * History commands in a refused call shape: a commit beside a command that is
+ * not git, or a redirect into a file. The companion is denied, not asked.
+ */
+const SHAPE_DENIED_HISTORY = [
+	"git commit -m m >&0file",
+	"sh -lc \"cd /r && git commit -m x\"",
+	"echo $(git commit -m x)",
+	"git commit -m \"$(date)\"",
+	"cat notes | (git commit -F -)",
 	"git commit -m x > out.txt",
 	"git commit -m x >> out.txt",
 	"git commit -m x &> out.txt",
 	"git commit -m x >&out.txt",
-	"! git commit -m m",
 ];
 
 /** `bash -c` nested `levels` deep around `command`. */
@@ -252,8 +257,16 @@ describe("doctrine: git push, gh pr/release/run, ask exceptions, wrapped forms",
 	}
 });
 
+describe("doctrine: history in a refused call shape", () => {
+	for (const command of SHAPE_DENIED_HISTORY) {
+		test(command, () => {
+			for (const profession of PROFESSIONS) assert.equal(bash(profession, command), "deny", profession);
+		});
+	}
+});
+
 describe("doctrine: risky forms of everyday commands", () => {
-	const RISKY = ["sed -i s/a/b/ f", "find . -delete", "node -e 1", "ls | xargs rm", "curl -d a https://x", "git reflog expire --all", "kubectl describe secret x"];
+	const RISKY = ["find . -delete", "node -e 1", "ls | xargs rm", "curl -d a https://x", "git reflog expire --all", "kubectl describe secret x"];
 	for (const command of RISKY) {
 		test(`${command}: companion asks, reviewer denied`, () => {
 			assert.equal(bash("companion", command), "ask");
@@ -261,8 +274,13 @@ describe("doctrine: risky forms of everyday commands", () => {
 		});
 	}
 
-	test("a risky form next to an allowed commit still asks", () => {
-		assert.equal(bash("companion", "git add . && git commit -m x && sed -i s/a/b/ f"), "ask");
+	test("a risky form next to an allowed history command still asks", () => {
+		assert.equal(bash("companion", "git add . && node -e 1"), "ask");
+	});
+
+	test("sed -i is a shell file write: the companion is denied", () => {
+		assert.equal(bash("companion", "sed -i s/a/b/ f"), "deny");
+		assert.equal(bash("companion", "git add . && git commit -m x && sed -i s/a/b/ f"), "deny");
 	});
 
 	test("the ask names the form", () => {
@@ -277,19 +295,23 @@ describe("doctrine: risky forms of everyday commands", () => {
 });
 
 describe("doctrine: an allow covers every segment or none", () => {
-	/** An allowed segment next to an ungated one: Claude Code decides. */
-	const MIXED = [
-		"git add . && rm -rf x",
-		"git commit -m x; curl https://example.com",
-		"cd /repo && git -C /repo commit -m 'a; b'",
-		"git commit -m x | tee log",
-		"git add . & rm x",
-		"FOO=1; git commit -m m",
-		"bash -c 'git status'; git add .",
+	/**
+	 * An allowed segment next to an ungated one: Claude Code decides, unless a
+	 * commit sits beside a command that is not git or a segment writes a file;
+	 * then the companion is denied.
+	 */
+	const MIXED: [string, string][] = [
+		["git add . && rm -rf x", "none"],
+		["git commit -m x; curl https://example.com", "deny"],
+		["cd /repo && git -C /repo commit -m 'a; b'", "deny"],
+		["git commit -m x | tee log", "deny"],
+		["git add . & rm x", "none"],
+		["FOO=1; git commit -m m", "deny"],
+		["bash -c 'git status'; git add .", "none"],
 	];
-	for (const command of MIXED) {
+	for (const [command, companion] of MIXED) {
 		test(command, () => {
-			assert.equal(bash("companion", command), "none");
+			assert.equal(bash("companion", command), companion);
 			for (const profession of PROFESSIONS.filter((p) => p !== "companion")) {
 				assert.equal(bash(profession, command), "deny", profession);
 			}
@@ -363,7 +385,7 @@ describe("doctrine: reads stay untouched", () => {
 	}
 });
 
-describe("doctrine: a commit chain with inert parts", () => {
+describe("doctrine: a commit or push is its own call", () => {
 	const chain = [
 		"cd /repo && cargo fmt && git add -A && git commit -q -F - <<'EOF' | grep -v Passed | tail -5",
 		"msg",
@@ -371,30 +393,43 @@ describe("doctrine: a commit chain with inert parts", () => {
 		"git log --oneline -1",
 	].join("\n");
 
-	test("the companion allows the observed chain; the reviewer denies it", () => {
-		assert.equal(bashAt("companion", chain, "/repo"), "allow");
+	test("the observed chain is denied to the companion and the reviewer", () => {
+		assert.equal(bashAt("companion", chain, "/repo"), "deny");
 		assert.equal(bashAt("reviewer", chain, "/repo"), "deny");
 	});
 
-	test("a cd inside the session allows; one outside gives no decision", () => {
-		assert.equal(bashAt("companion", "cd /repo/sub && git commit -m x", "/repo"), "allow");
-		assert.equal(bashAt("companion", "cd /elsewhere && git commit -m x", "/repo"), "none");
-		assert.equal(bashAt("reviewer", "cd /elsewhere && git commit -m x", "/repo"), "deny");
+	test("a cd, a formatter, or a filter beside a commit or push is denied", () => {
+		for (const command of [
+			"cd /repo/sub && git commit -m x",
+			"cd /repo && cargo fmt && git add -A && git push",
+			"git push origin dev 2>&1 | tail -5",
+			"cargo test && git commit -m x",
+		]) {
+			assert.equal(bashAt("companion", command, "/repo"), "deny", command);
+		}
+	});
+
+	test("the deny names the plain commit shape", () => {
+		const reason =
+			decide({ agent_type: "companion-agents:companion", tool_name: "Bash", tool_input: { command: "cd /r && git commit -m x" } })
+				?.reason ?? "";
+		assert.match(reason, /git add -A && git commit -F <file>/);
+	});
+
+	test("a cd inside the session allows other git work; one outside gives no decision", () => {
+		assert.equal(bashAt("companion", "cd /repo/sub && git add -A", "/repo"), "allow");
+		assert.equal(bashAt("companion", "cd /elsewhere && git add -A", "/repo"), "none");
+		assert.equal(bashAt("reviewer", "cd /elsewhere && git add -A", "/repo"), "deny");
 	});
 
 	test("an additional working directory is a session directory", () => {
-		assert.equal(bashAt("companion", "cd /notes && git commit -m x", "/repo", ["/notes"]), "allow");
-		assert.equal(bashAt("companion", "cd /notes && git commit -m x", "/repo"), "none");
+		assert.equal(bashAt("companion", "cd /notes && git add -A", "/repo", ["/notes"]), "allow");
+		assert.equal(bashAt("companion", "cd /notes && git add -A", "/repo"), "none");
 	});
 
-	test("a publish in the chain asks", () => {
-		assert.equal(bashAt("companion", "cd /repo && cargo fmt && git add -A && git push", "/repo"), "allow");
-		assert.equal(bashAt("companion", "cd /repo && cargo fmt && git add -A && git push -f", "/repo"), "ask");
-	});
-
-	test("a file redirect, a substitution, and an outside write keep the prompt", () => {
-		assert.equal(bashAt("companion", "git add -A && git log > out.txt", "/repo"), "none");
-		assert.equal(bashAt("companion", 'git commit -m "$(cat x)"', "/repo"), "ask");
+	test("a file redirect and a substitution are denied; an outside write keeps the prompt", () => {
+		assert.equal(bashAt("companion", "git add -A && git log > out.txt", "/repo"), "deny");
+		assert.equal(bashAt("companion", 'git commit -m "$(cat x)"', "/repo"), "deny");
 		assert.equal(bashAt("companion", "git add -A && rm -rf x", "/repo"), "none");
 	});
 
@@ -407,11 +442,11 @@ describe("doctrine: a commit chain with inert parts", () => {
 	});
 
 	test("a cd carries across segments", () => {
-		assert.equal(bashAt("companion", "cd /work && git add -A; cd ../evil && git commit -m x", "/work/repo", ["/work"]), "none");
+		assert.equal(bashAt("companion", "cd /work && git add -A; cd ../evil && git tag v1", "/work/repo", ["/work"]), "none");
 	});
 
 	test("without a cwd no cd is a session directory", () => {
-		assert.equal(bash("companion", "cd /repo && git commit -m x"), "none");
+		assert.equal(bash("companion", "cd /repo && git add -A"), "none");
 	});
 });
 
@@ -428,7 +463,7 @@ describe("doctrine: fail closed", () => {
 
 	test("an unreadable command that redirects into a file is a write", () => {
 		assert.equal(bash("reviewer", "cat <<EOF > notes.txt\nhello\nEOF"), "deny");
-		assert.equal(bash("companion", "cat <<EOF > notes.txt\nhello\nEOF"), "none");
+		assert.equal(bash("companion", "cat <<EOF > notes.txt\nhello\nEOF"), "deny");
 	});
 
 	test("an unreadable command with only a git read is left alone", () => {
@@ -439,12 +474,23 @@ describe("doctrine: fail closed", () => {
 
 	/** Unreadable commands whose raw text holds a gated form or a form the scan cannot read. */
 	const FAIL_CLOSED_TEXT = [
-		"git status && python3 - <<EOF\nprint(1)\nEOF\ngit commit -m x",
-		"git status && python3 - <<EOF\nprint(1)\nEOF\ngit push",
-		"git status && python3 - <<EOF\nprint(1)\nEOF\ngh pr create",
 		"git -c x=y status && python3 - <<EOF\nprint(1)\nEOF",
 		"git status && python3 - <<EOF\ngit commit -m x\nEOF",
 		"git $(echo commit) && python3 - <<EOF\nprint(1)\nEOF",
+		"git -ccore.x=y commit\npython3 - <<EOF\nprint(1)\nEOF",
+	];
+	for (const command of FAIL_CLOSED_TEXT) {
+		test(`an unreadable command with a gated form stays a hit: ${JSON.stringify(command)}`, () => {
+			assert.equal(bash("companion", command), "ask");
+			assert.equal(bash("reviewer", command), "deny");
+		});
+	}
+
+	/** The same unreadable forms with a commit, push, or gh beside python: a refused chain. */
+	const FAIL_CLOSED_CHAINS = [
+		"git status && python3 - <<EOF\nprint(1)\nEOF\ngit commit -m x",
+		"git status && python3 - <<EOF\nprint(1)\nEOF\ngit push",
+		"git status && python3 - <<EOF\nprint(1)\nEOF\ngh pr create",
 		"git --no-pager -C /x commit && python3 - <<EOF\nprint(1)\nEOF",
 		// A quoted option value with a space must not leak its second half as a word.
 		'git -C "a b" commit\npython3 - <<EOF\nprint(1)\nEOF',
@@ -459,42 +505,57 @@ describe("doctrine: fail closed", () => {
 		"command git commit\npython3 - <<EOF\nprint(1)\nEOF",
 		"env git commit\npython3 - <<EOF\nprint(1)\nEOF",
 		"/usr/bin/git commit\npython3 - <<EOF\nprint(1)\nEOF",
-		"git -ccore.x=y commit\npython3 - <<EOF\nprint(1)\nEOF",
 		// A quoted program name is still found.
 		'"git" commit\npython3 - <<EOF\nprint(1)\nEOF',
 		"'git' commit\npython3 - <<EOF\nprint(1)\nEOF",
 	];
-	for (const command of FAIL_CLOSED_TEXT) {
-		test(`an unreadable command with a gated form stays a hit: ${JSON.stringify(command)}`, () => {
-			assert.equal(bash("companion", command), "ask");
+	for (const command of FAIL_CLOSED_CHAINS) {
+		test(`an unreadable chain with a commit, push, or gh is denied: ${JSON.stringify(command)}`, () => {
+			assert.equal(bash("companion", command), "deny");
 			assert.equal(bash("reviewer", command), "deny");
 		});
 	}
 
-	/** Quoted heredoc bodies that the shell passes as plain data. */
-	const DATA_HEREDOCS = [
-		"python3 - <<'PY'\n# then run git commit\nprint(1)\nPY",
-		"python3 - <<'PY'\nshutil.copy(a, b)  # like cp a b\nPY",
-		'python3 - <<"PY"\nx = "mv old new"\nPY',
-		"cat <<'EOF' > notes.md\ngit push\nEOF",
-		"tee notes.md <<'EOF'\ngit push\nEOF\n",
-		"cat\t<<'EOF'\t>\tf\ngit push\nEOF",
-		"cat <<'EOF'\ngit push\nEOF\n   ",
-		// Known limit: interpreter code in a body is not inspected.
-		"node - <<'JS'\nrequire('child_process').execSync('git push');\nJS",
+	/**
+	 * Quoted heredoc bodies that the shell passes as plain data. The companion
+	 * is denied a body that edits a file or a header that writes one.
+	 */
+	const DATA_HEREDOCS: [string, string][] = [
+		["python3 - <<'PY'\n# then run git commit\nprint(1)\nPY", "none"],
+		["python3 - <<'PY'\nshutil.copy(a, b)  # like cp a b\nPY", "deny"],
+		['python3 - <<"PY"\nx = "mv old new"\nPY', "none"],
+		["cat <<'EOF' > notes.md\ngit push\nEOF", "deny"],
+		["tee notes.md <<'EOF'\ngit push\nEOF\n", "deny"],
+		["cat\t<<'EOF'\t>\tf\ngit push\nEOF", "deny"],
+		["cat <<'EOF'\ngit push\nEOF\n   ", "none"],
+		// Known limit: interpreter code in a body is not inspected for git.
+		["node - <<'JS'\nrequire('child_process').execSync('git push');\nJS", "none"],
 	];
-	for (const command of DATA_HEREDOCS) {
+	for (const [command, companion] of DATA_HEREDOCS) {
 		test(`a quoted heredoc body is data: ${JSON.stringify(command)}`, () => {
-			assert.equal(bash("companion", command), "none");
+			assert.equal(bash("companion", command), companion);
 			// A body is data, but a redirect or tee in the header still writes a file.
 			const writes = /^(?:cat[^\n]*>|tee )/.test(command);
 			assert.equal(bash("reviewer", command), writes ? "deny" : "none");
 		});
 	}
 
+	/** Heredocs that write a file or chain a push: the companion is denied. */
+	const DENIED_HEREDOCS = [
+		"cat <<'EOF' > f && git push\nhello\nEOF",
+		"cat <<'EOF'\nEOF\ngit push",
+		"cat <<'EOF' | tee >(bash)\ngit push\nEOF",
+		"cat <<'EOF' > s.sh\ngit push\nEOF\nbash s.sh",
+	];
+	for (const command of DENIED_HEREDOCS) {
+		test(`a heredoc in a refused shape is denied: ${JSON.stringify(command)}`, () => {
+			assert.equal(bash("companion", command), "deny");
+			assert.equal(bash("reviewer", command), "deny");
+		});
+	}
+
 	/** Heredocs that still hit the history gate. */
 	const GATED_HEREDOCS = [
-		"cat <<'EOF' > f && git push\nhello\nEOF",
 		"bash <<'EOF'\ngit push\nEOF",
 		"sh -s <<'EOF'\ngit push\nEOF",
 		"xargs git <<'EOF'\npush\nEOF",
@@ -503,7 +564,6 @@ describe("doctrine: fail closed", () => {
 		'bash <<< "git push"',
 		"cat <<EOF\n/usr/bin/git push\nEOF",
 		"cat <<'EOF'\ngit push\nEOF \n",
-		"cat <<'EOF'\nEOF\ngit push",
 		// Each one runs a real git push.
 		"cat <<'EO'F\nEOF\ngit push\nEO",
 		"echo $'a' \"\n<<'X'\n\"; git push\nX",
@@ -515,7 +575,6 @@ describe("doctrine: fail closed", () => {
 		"! bash <<'EOF'\ngit push\nEOF",
 		"( (bash <<'EOF'\ngit push\nEOF\n) )",
 		"cat <<'EOF' | (bash)\ngit push\nEOF",
-		"cat <<'EOF' | tee >(bash)\ngit push\nEOF",
 		"$SHELL <<'EOF'\ngit push\nEOF",
 		"busybox sh <<'EOF'\ngit push\nEOF",
 		"setsid bash <<'EOF'\ngit push\nEOF",
@@ -524,7 +583,6 @@ describe("doctrine: fail closed", () => {
 		"at now <<'EOF'\ngit push\nEOF",
 		"2>/dev/null bash <<'EOF'\ngit push\nEOF",
 		"stdbuf -o 0 bash <<'EOF'\ngit push\nEOF",
-		"cat <<'EOF' > s.sh\ngit push\nEOF\nbash s.sh",
 		"fish <<'EOF'\ngit push\nEOF",
 		"cat <<'EOF'\r\ngit push\r\nEOF\r",
 		"cat <<'EOF' | bash\ngit push\nEOF",
@@ -565,20 +623,21 @@ describe("doctrine: fail closed", () => {
 	test("a mixed compound takes the strongest verdict", () => {
 		assert.equal(bash("reviewer", "cp a b && git commit -m x"), "deny");
 		// For the companion, cp is ungated, so the commit allow does not cover the call.
-		assert.equal(bash("companion", "cp a b && git commit -m x"), "none");
-		assert.equal(bash("companion", "git commit -m x && git push -f && cp a b"), "ask");
+		assert.equal(bash("companion", "cp a b && git add -A"), "none");
+		// A commit beside another command is a refused chain: deny beats ask.
+		assert.equal(bash("companion", "git commit -m x && git push -f && cp a b"), "deny");
 	});
 
-	test("a quoted commit heredoc allows; an expanding form still asks", () => {
+	test("a quoted commit heredoc allows; a message substitution asks; a piped cat is denied", () => {
 		assert.equal(bash("companion", "git commit -F - <<'EOF'\nmsg\nEOF"), "allow");
 		assert.equal(bash("reviewer", "git commit -F - <<'EOF'\nmsg\nEOF"), "deny");
-		for (const command of [
-			"git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\"",
-			"cat <<'EOF' | git commit -F -\nmsg\nEOF",
-		]) {
-			assert.equal(bash("companion", command), "ask", command);
-			assert.equal(bash("reviewer", command), "deny", command);
-		}
+		// A heredoc inside a quoted substitution is a message, not a chain (owner Q7).
+		const substituted = "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\"";
+		assert.equal(bash("companion", substituted), "ask");
+		assert.equal(bash("reviewer", substituted), "deny");
+		const piped = "cat <<'EOF' | git commit -F -\nmsg\nEOF";
+		assert.equal(bash("companion", piped), "deny");
+		assert.equal(bash("reviewer", piped), "deny");
 	});
 });
 
@@ -659,11 +718,11 @@ describe("doctrine: hook wiring", () => {
 			const env = { CLAUDE_CONFIG_DIR: config, CLAUDE_PROJECT_DIR: project };
 			const args = [`--managed-settings=${managed}`];
 			const input = (command: string) => ({ agent_type: "companion-agents:companion", tool_name: "Bash", tool_input: { command }, cwd: project });
-			const allowed = JSON.parse(run(input(`cd ${extra} && git commit -m x`), env, args)) as {
+			const allowed = JSON.parse(run(input(`cd ${extra} && git add -A`), env, args)) as {
 				hookSpecificOutput: Record<string, string>;
 			};
 			assert.equal(allowed.hookSpecificOutput.permissionDecision, "allow");
-			assert.equal(run(input("cd /elsewhere && git commit -m x"), env, args), "");
+			assert.equal(run(input("cd /elsewhere && git add -A"), env, args), "");
 		} finally {
 			fs.rmSync(root, { recursive: true, force: true });
 		}
@@ -672,29 +731,38 @@ describe("doctrine: hook wiring", () => {
 
 });
 
-/** Shell writes: the reviewer is denied, the companion gets no decision. */
-const WRITES = [
-	"rm -rf build",
-	"echo x > out.txt",
-	"npm test > /tmp/log.txt",
-	"sed -i s/a/b/ file.ts",
-	"perl -pi -e s/a/b/ file.ts",
-	"cp a b",
-	"bash -c 'mv a b'",
-	"tee log.txt < input",
-	"gh issue create -t x",
-	"curl -o x https://example.com",
-	"cat <<EOF > notes.txt\nhello\nEOF",
+/**
+ * Shell writes: the reviewer is denied. The companion is denied a file content
+ * write (a redirect, tee, sed -i, perl -i), is asked for another risky form
+ * (curl -o), and gets no decision for a plain file command.
+ */
+const WRITES: [string, string][] = [
+	["rm -rf build", "none"],
+	["echo x > out.txt", "deny"],
+	["npm test > /tmp/log.txt", "deny"],
+	["sed -i s/a/b/ file.ts", "deny"],
+	["perl -pi -e s/a/b/ file.ts", "deny"],
+	["cp a b", "none"],
+	["bash -c 'mv a b'", "none"],
+	["tee log.txt < input", "deny"],
+	["gh issue create -t x", "none"],
+	["curl -o x https://example.com", "ask"],
+	["cat <<EOF > notes.txt\nhello\nEOF", "deny"],
 ];
 
 describe("doctrine: shell writes", () => {
-	for (const command of WRITES) {
+	for (const [command, companion] of WRITES) {
 		test(command, () => {
 			assert.equal(bash("reviewer", command), "deny");
-			// A risky form (sed -i, curl -o) asks the companion; a plain write is Claude Code's call.
-			assert.equal(bash("companion", command), riskyForm(command) === null ? "none" : "ask");
+			assert.equal(bash("companion", command), companion);
 		});
 	}
+
+	test("a file write deny points to the Edit or Write tool", () => {
+		const reason =
+			decide({ agent_type: "companion-agents:companion", tool_name: "Bash", tool_input: { command: "echo x > f" } })?.reason ?? "";
+		assert.match(reason, /Edit or Write tool/);
+	});
 
 	test("reads with a harmless redirect stay untouched", () => {
 		for (const command of ["npm test 2>&1", "git diff > /dev/null", "git branch", "git branch -a", "git branch --show-current", "gh pr view 1"]) {

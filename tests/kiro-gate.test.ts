@@ -81,7 +81,25 @@ describe("kiro doctrine: the companion", () => {
 			const context = ctx(cwd, path.join(root, "state"));
 			assert.equal(commandDecision("companion", "git commit -m x", context).verdict, "allow");
 			assert.equal(commandDecision("companion", "git commit --amend --no-edit", context).verdict, "allow");
-			assert.equal(commandDecision("companion", `cd ${cwd} && cargo fmt && git add -A && git commit -q -m x`, context).verdict, "allow");
+		});
+	});
+
+	test("a refused call shape is denied with a reason that names the fix", () => {
+		withTemp((root) => {
+			const cwd = repoWithChange(root);
+			const context = ctx(cwd, path.join(root, "state"));
+			const cases: [string, RegExp][] = [
+				[`cd ${cwd} && cargo fmt && git add -A && git commit -q -m x`, /git add -A && git commit -F <file>/],
+				["python3 - <<'PY'\nopen('/tmp/x', 'w')\nPY", /Edit or Write tool/],
+				["git add . && sed -i s/a/b/ f", /Edit or Write tool/],
+				["echo x > notes.md", /Edit or Write tool/],
+				["gh release view v1 && python3 x.py", /gh, curl, or wget command as its own call/],
+			];
+			for (const [command, reason] of cases) {
+				const decision = commandDecision("companion", command, context);
+				assert.equal(decision.verdict, "deny", command);
+				assert.match(decision.reason, reason, command);
+			}
 		});
 	});
 
@@ -115,7 +133,7 @@ describe("kiro doctrine: the companion", () => {
 				"git reflog expire --all",
 				"git reflog delete HEAD@{1}",
 				"ls | xargs git rm",
-				"git add . && sed -i s/a/b/ f",
+				"git add . && node -e 1",
 				"node -e 1",
 				"curl -d a https://x",
 				"kubectl get secret x -o yaml",
@@ -149,7 +167,7 @@ describe("kiro doctrine: the companion", () => {
 		});
 	});
 
-	test("the observed commit chain allows", () => {
+	test("the observed commit chain is denied", () => {
 		withTemp((root) => {
 			const cwd = repoWithChange(root);
 			const chain = [
@@ -158,14 +176,14 @@ describe("kiro doctrine: the companion", () => {
 				"EOF",
 				"git log --oneline -1",
 			].join("\n");
-			assert.equal(commandDecision("companion", chain, ctx(cwd, path.join(root, "state"))).verdict, "allow");
+			assert.equal(commandDecision("companion", chain, ctx(cwd, path.join(root, "state"))).verdict, "deny");
 		});
 	});
 
 	test("a cd outside the session asks", () => {
 		withTemp((root) => {
 			const cwd = repoWithChange(root);
-			const decision = commandDecision("companion", "cd /elsewhere && git commit -m x", ctx(cwd, path.join(root, "state")));
+			const decision = commandDecision("companion", "cd /elsewhere && git add -A", ctx(cwd, path.join(root, "state")));
 			assert.equal(decision.verdict, "ask");
 			assert.match(decision.reason, /mixes/);
 		});
@@ -208,12 +226,14 @@ describe("kiro doctrine: the reviewer", () => {
 
 	test("a python or node heredoc body is not read as commands", () => {
 		// The gate reads one quoted data heredoc by its header, so the body is not a
-		// segment it can see: the reviewer is allowed it, the companion is asked.
+		// segment it can see: the reviewer is allowed it. The companion's call-shape
+		// check reads the body for a file write and denies it.
 		withTemp((root) => {
 			const context = ctx(root, path.join(root, "state"));
 			const body = "python3 - <<'PY'\nopen('/tmp/x', 'w')\nPY";
 			assert.equal(commandDecision("reviewer", body, context).verdict, "allow");
-			assert.equal(commandDecision("companion", body, context).verdict, "ask");
+			assert.equal(commandDecision("companion", body, context).verdict, "deny");
+			assert.equal(commandDecision("companion", "python3 - <<'PY'\nprint(1)\nPY", context).verdict, "ask");
 		});
 	});
 
@@ -281,6 +301,33 @@ describe("kiro doctrine: the hook entry points", () => {
 				assert.equal(result.status, 0, result.stderr);
 				assert.equal(result.stdout.trim(), "", command);
 			}
+		});
+	});
+
+	const preTool = (root: string, command: string) => ({
+		session_id: "sess_1",
+		cwd: root,
+		hook_event_name: "PreToolUse",
+		tool_name: "execute_bash",
+		tool_input: { command },
+	});
+
+	test("the companion's PreToolUse blocks a refused call shape with exit 2", () => {
+		withTemp((root) => {
+			const result = run("pretool", "companion", root, preTool(root, "sed -i s/a/b/ f"));
+			assert.equal(result.status, 2);
+			assert.match(result.stderr, /Edit or Write tool/);
+		});
+	});
+
+	test("the companion's PreToolUse passes every other call silently and logs nothing", () => {
+		withTemp((root) => {
+			for (const command of ["ls", "git push --force", "git add ."]) {
+				const result = run("pretool", "companion", root, preTool(root, command));
+				assert.equal(result.status, 0, command);
+				assert.equal(result.stderr, "", command);
+			}
+			assert.equal(fs.existsSync(path.join(root, "kiro", "companion-agents", "state")), false);
 		});
 	});
 

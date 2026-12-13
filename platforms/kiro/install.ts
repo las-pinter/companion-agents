@@ -254,6 +254,13 @@ export function companionHooks(payload: string, kiroHome: string, kiroCli: strin
 			timeout: 10,
 		},
 		{
+			// The allow globs skip the permission hook, so a refused call shape is blocked here.
+			name: "companion-agents-shape-gate",
+			trigger: "PreToolUse",
+			action: { type: "command", command: nodeCommand(payload, "gate.ts", ["pretool", "companion", kiro]) },
+			timeout: 10,
+		},
+		{
 			name: "companion-agents-precompact",
 			trigger: "PreCompact",
 			action: { type: "command", command: nodeCommand(payload, "compact.ts", ["pre", kiro]) },
