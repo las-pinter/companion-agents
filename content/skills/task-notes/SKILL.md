@@ -80,8 +80,10 @@ plain kebab-case slug. When the log folds, its archive is
   none appears after a compaction, write it yourself.
 - **Log the gate.** After each language-gate run on commits that a review
   will cover, log one gate line: the commit range, each command, its exit
-  status, and the test counts. Pass that line to the review as its `tests`
-  field.
+  status, and the test counts (`a1b2c3d..HEAD + uncommitted: cargo clippy
+  exit 0; cargo test exit 0, 412 pass, 0 fail`). A gate recipe such as
+  `just gate` counts as its commands: name them. Pass that line to the review
+  as its `tests` field.
 - **Cap the Log.** The `## Log` section holds at most 100 non-blank lines.
   When it passes, fold the oldest whole entries into `<slug>.history.md`
   until 50 lines remain, and leave one pointer line:
