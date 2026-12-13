@@ -1,19 +1,19 @@
 /**
  * The Kiro review brief: what the ca-reviewer sub-agent is asked to review.
  *
- *   node review.ts ["<scope>"] [--scope=..] [--task=..] [--decisions=..]
- *                   [--cwd=..] [--home=..] [--notes=..]
+ *   node review.ts ["<scope>"] [--scope=..] [--files=..] [--task=..]
+ *                   [--decisions=..] [--tests=..] [--cwd=..] [--home=..] [--notes=..]
  *
  * The output is the reviewer task. The companion passes it verbatim to the
  * `ca-reviewer` sub-agent; the reviewer reads the change from git itself.
  *
- * The three fields and their derivation are shared with the Pi adapter. This
+ * The brief fields and their derivation are shared with the Pi adapter. This
  * file only reads the Kiro repository, the notes tree, and git.
  */
 
 import { homedir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { NO_VALUE, parseReviewArgs, prepareBrief, promptForBrief, type Brief, type BriefInput, type GitRun } from "../../shared/review/brief.ts";
+import { hasReviewLabel, NO_VALUE, parseReviewArgs, prepareBrief, promptForBrief, type Brief, type BriefInput, type GitRun } from "../../shared/review/brief.ts";
 import { projectDir } from "../../shared/notes/notes-paths.ts";
 import { git } from "./change.ts";
 import { option } from "../../shared/argv.ts";
@@ -52,7 +52,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
 	const positional = args.filter((value) => !value.startsWith("--")).join(" ").trim();
 	// A labelled argument is parsed into fields; a bare one stays raw so the
 	// shared builder cuts it once and can name what it dropped.
-	const labelled = /(^|\s)(scope|task|decisions)=/.test(positional);
+	const labelled = hasReviewLabel(positional);
 	const parsed =
 		positional === ""
 			? { input: {} as BriefInput, dropped: "" }
@@ -60,12 +60,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
 				? parseReviewArgs(positional)
 				: { input: { scope: positional } as BriefInput, dropped: "" };
 	const input: BriefInput = { ...parsed.input };
-	const scope = option("scope", process.argv);
-	const task = option("task", process.argv);
-	const decisions = option("decisions", process.argv);
-	if (scope !== undefined) input.scope = scope;
-	if (task !== undefined) input.task = task;
-	if (decisions !== undefined) input.decisions = decisions;
+	for (const field of ["scope", "files", "task", "decisions", "tests"] as const) {
+		const value = option(field, process.argv);
+		if (value !== undefined) input[field] = value;
+	}
 	const cwd = option("cwd", process.argv) ?? process.cwd();
 	const home = option("home", process.argv) ?? homedir();
 	const notesDir = option("notes", process.argv) ?? projectDir(cwd, home);

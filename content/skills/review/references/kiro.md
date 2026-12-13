@@ -8,16 +8,18 @@ You are the companion. The review runs in a separate context with the
 1. Build the brief. Run this with the shell tool, from the repository root:
 
    ```sh
-   node --experimental-strip-types --no-warnings {{COMPANION_AGENTS_KIRO_ROOT}}/platforms/kiro/scripts/review.ts "<scope>"
+   node --experimental-strip-types --no-warnings {{COMPANION_AGENTS_KIRO_ROOT}}/platforms/kiro/scripts/review.ts "<scope>" --files="<paths>" --task="<task>" --tests="<gate line>"
    ```
 
-   Replace `<scope>` with the scope the owner named; when none was named, drop
-   the argument: an empty scope is the uncommitted change. Do not pass `HEAD`;
-   `git diff HEAD...HEAD` is empty. The argument is a scope only: a ref, a
-   commit range, or paths. The script cuts anything that is not a scope, fills
-   the missing `Task` and `Decisions` from the project notes, and prints the
-   reviewer task. It writes its warnings (dropped text, a derived field) to
-   stderr; tell the owner those in one line.
+   `<scope>` is a ref, a commit range, or paths: `@{u}` covers the unpushed
+   commits plus the uncommitted change, and an omitted scope is the
+   uncommitted change only. Do not pass `HEAD`; `git diff HEAD...HEAD` is
+   empty. `--files` lists the paths you changed, `--task` is the task notes
+   title, and `--tests` is your latest gate line; leave out one you do not
+   have. The script cuts anything that is not a fact, fills a missing `Task`
+   and `Decisions` from the project notes, and prints the reviewer task. It
+   writes its warnings (dropped text, a derived field) to stderr; tell the
+   owner those in one line.
 
    Do not build the brief yourself: the script owns the cut and the derived
    fields.

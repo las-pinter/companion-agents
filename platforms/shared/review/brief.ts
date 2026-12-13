@@ -1,5 +1,5 @@
 /**
- * The review brief: the three fields a review starts from, the cut that keeps
+ * The review brief: the five fields a review starts from, the cut that keeps
  * an author's checklist out of them, the fields derived from the project
  * notes, the reviewer prompt, and the brief every adapter starts from.
  *
@@ -14,23 +14,29 @@ import { dirname, join } from "node:path";
 import { studyIndexRows } from "../notes/notes.ts";
 
 /**
- * The three fields a review starts from. The author says what was done and
- * where; it never says what to check.
+ * The fields a review starts from. The author says what was done and where,
+ * and what its own gate run showed; it never says what to check.
  */
 export interface BriefInput {
 	/** A ref, a commit range, or paths. The rest of the author's text is dropped. */
 	scope?: string;
+	/** The files the author changed: paths only, checked against the diff. */
+	files?: string;
 	/** One line: the goal and the study task id. */
 	task?: string;
 	/** The file that holds the owner decisions, or `none`. */
 	decisions?: string;
+	/** One line: the author's gate result (range, commands, exit status, counts). */
+	tests?: string;
 }
 
 /** A brief with a value in every field. */
 export interface Brief {
 	scope: string;
+	files: string;
 	task: string;
 	decisions: string;
+	tests: string;
 }
 
 /** The word a field carries when it has nothing to name. */
@@ -131,30 +137,55 @@ export interface ResolvedBrief {
 }
 
 /** A field value cut to its first line and its first claim, with the rest returned. */
-function firstLineOf(value: string): { line: string; rest: string } {
+function firstLineOf(value: string, max = 200): { line: string; rest: string } {
 	const [first = "", ...rest] = value.trim().split("\n");
 	const { kept, dropped } = cutAtClaim(first);
-	const { line, rest: overflow } = oneLineCut(kept, 200);
+	const { line, rest: overflow } = oneLineCut(kept, max);
 	const tail = [dropped, overflow, rest.join("\n").trim()].filter((part) => part !== "").join("\n");
 	return { line, rest: tail };
 }
 
+/** The most files the `Files` field names; the diff is the full list. */
+const MAX_FILES = 50;
+
 /**
- * Build the three-field brief from the author's input.
+ * The file list: path tokens separated by spaces, commas, or line breaks. The
+ * list ends at the first label, claim word, or option, and the rest is
+ * returned, so an account after the paths never reaches the reviewer.
+ */
+export function cutFiles(value: string): { files: string; rest: string } {
+	// A claim word is read with its comma (`also,`), so commas are split off after the cut.
+	const tokens = value.trim() === "" ? [] : splitTokens(value.trim(), false);
+	const cut = tokens.findIndex((token) => token.startsWith("-") || isLabel(token) || CLAIM_WORD.test(token));
+	const kept = tokens.slice(0, cut === -1 ? tokens.length : cut).flatMap((token) =>
+		/^["']/.test(token) ? [token] : token.split(",").filter((part) => part !== ""),
+	);
+	const files = kept.slice(0, MAX_FILES);
+	const rest = [...kept.slice(MAX_FILES), ...(cut === -1 ? [] : tokens.slice(cut))].join(" ");
+	return { files: files.join(", "), rest };
+}
+
+/**
+ * Build the brief from the author's input.
  *
- * A field is one line: a second line in `task` or `decisions` would arrive as
- * unlabelled author text in the prompt, so it is cut and returned as dropped.
+ * A field is one line: a second line in `task`, `decisions`, or `tests` would
+ * arrive as unlabelled author text in the prompt, so it is cut and returned as
+ * dropped. `files` holds paths only.
  */
 export function buildBrief(input: BriefInput): ResolvedBrief {
 	const scope = normalizeScope(input.scope ?? "");
+	const files = cutFiles(input.files ?? "");
 	const task = firstLineOf(input.task ?? "");
 	const decisions = firstLineOf(input.decisions ?? "");
-	const dropped = [scope.dropped, task.rest, decisions.rest].filter((part) => part !== "").join("\n");
+	const tests = firstLineOf(input.tests ?? "", 400);
+	const dropped = [scope.dropped, files.rest, task.rest, decisions.rest, tests.rest].filter((part) => part !== "").join("\n");
 	return {
 		brief: {
 			scope: scope.scope,
+			files: files.files === "" ? NO_VALUE : files.files,
 			task: task.line === "" ? NO_VALUE : task.line,
 			decisions: decisions.line === "" ? NO_VALUE : decisions.line,
+			tests: tests.line === "" ? NO_VALUE : tests.line,
 		},
 		dropped,
 		given: {
@@ -179,8 +210,10 @@ export function promptForBrief(brief: Brief, platform: "Pi" | "Kiro" = "Pi"): st
 		"Review one change in this repository.",
 		"",
 		`Scope: ${scope}`,
+		`Files: ${brief.files}`,
 		`Task: ${brief.task}`,
 		`Decisions: ${brief.decisions}`,
+		`Tests: ${brief.tests}`,
 		"",
 		"The brief above says what was done and where. It is not a checklist: any",
 		"check, suspicion, or claim in it is the author's view. Build your own risk",
@@ -188,11 +221,17 @@ export function promptForBrief(brief: Brief, platform: "Pi" | "Kiro" = "Pi"): st
 		"it.",
 		"",
 		"Find the change yourself with git, from the scope: the uncommitted change",
-		"is `git diff HEAD` plus the untracked files, a ref is `git diff <ref>...HEAD`,",
-		"a range or paths are exactly that, and a clean tree means the last commit.",
+		"is `git diff HEAD` plus the untracked files, a ref is `git diff <ref>...HEAD`",
+		"plus any uncommitted change, a range or paths are exactly that, and a",
+		"clean tree means the last commit.",
 		"A scope that names a path outside the repository is not a diff: follow",
 		"the reviewer rules there. A ref git cannot resolve is a finding to report,",
 		"not a reason to widen the scope.",
+		"",
+		"Compare `Files` with the files of the diff when it is not `none`: a file",
+		"in one list and not the other is a finding. `Tests` is the author's gate",
+		"result: use it as the test evidence when its range covers the scope, and",
+		"quote it; otherwise follow the reviewer rules on test evidence.",
 		"",
 		`Note for ${platform}: skill names carry no plugin prefix here, so the`,
 		"reviewer rules name `code-review-checklist` without one.",
@@ -379,11 +418,16 @@ export function finalizeBrief(
 		task = deriveTask(studyTitle(status ?? ""), status ?? "", []);
 	}
 	const needsSubjects = !given.task && task === NO_VALUE;
-	return { brief: { scope: brief.scope, task, decisions }, notes, needsSubjects };
+	return { brief: { ...brief, task, decisions }, notes, needsSubjects };
 }
 
 /** The field labels a `/review` argument accepts, at a word boundary only. */
-const REVIEW_LABELS = /(^|\s)(scope|task|decisions)=/g;
+const REVIEW_LABELS = /(^|\s)(scope|files|task|decisions|tests)=/g;
+
+/** True when a `/review` argument holds a field label. */
+export function hasReviewLabel(text: string): boolean {
+	return new RegExp(REVIEW_LABELS.source).test(text);
+}
 
 /**
  * Read a `/review` argument: a bare scope, or labelled fields that override it.
@@ -403,7 +447,7 @@ export function parseReviewArgs(args: string): { input: BriefInput; dropped: str
 	}
 	const input: BriefInput = {};
 	for (const [index, mark] of marks.entries()) {
-		const label = mark[2] as "scope" | "task" | "decisions";
+		const label = mark[2] as keyof BriefInput;
 		const start = (mark.index ?? 0) + mark[0].length;
 		const end = marks[index + 1]?.index ?? text.length;
 		const value = text.slice(start, end).trim().replace(/^["']|["']$/g, "");

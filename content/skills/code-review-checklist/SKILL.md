@@ -61,12 +61,11 @@ severity-to-verdict authority. The reviewer agent and the companion both use it.
 ## Verification Evidence
 
 The review reads the author's gate result instead of re-running the full suite;
-CI reruns the same suite on the push. The gate result is the latest gate line
-(command, exit status, counts) in the open task notes under
-`<project notes>/tasks/`, or the CI status of a pushed branch (`gh pr checks`,
-read-only). When neither exists for the reviewed commits, the review runs the
-project suite once. A red run is a failure to report or a flake to fix, and
-never a reason to re-run until green. The review may run one targeted test
+CI reruns the same suite on the push. The gate result is the brief's `Tests`
+line (commit range, command, exit status, counts), or the CI status of a pushed
+branch (`gh pr checks`, read-only). When neither exists for the reviewed
+commits, the review runs the project suite once. A red run is a failure to
+report or a flake to fix, and never a reason to re-run until green. The review may run one targeted test
 when a specific claim needs one, and lists anything it did not verify under
 `Not verified`.
 
