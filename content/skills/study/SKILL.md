@@ -54,7 +54,7 @@ layout.
 The `## Decisions` section holds the interview record. One entry per question:
 
 - the question;
-- the user's answer;
+- the owner's answer;
 - the decision;
 - the date.
 
@@ -130,8 +130,8 @@ The `## Risks` section holds a risk register table:
 
 Required action by score:
 
-- **Critical** — blocks the study until mitigated. Flag for user review.
-- **High** — needs a mitigation plan. Flag for user review.
+- **Critical** — blocks the study until mitigated. Flag for owner review.
+- **High** — needs a mitigation plan. Flag for owner review.
 - **Medium** — needs a mitigation or an accepted risk.
 - **Low** — note it and move on.
 

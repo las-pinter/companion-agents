@@ -58,46 +58,17 @@ severity-to-verdict authority. The reviewer agent and the companion both use it.
 
 ---
 
-## Fix Batching
-
-One review round yields one fix batch. Apply the batch once.
-
-Round one reports every finding in one verdict. That verdict starts one fix
-batch; apply it once, then run one re-review (the **review** skill again),
-unless the batch earns the diff-only confirm below.
-
-The change gets that one full re-review. A finding from it that is IMPORTANT or
-higher is fixed, and a batch that takes one earns one final re-review. Every
-other finding from the re-review is optional polish: apply the parts that stay
-close to what the finding asked, and defer a part that would redesign the change
-or touch a rule or skill file to a later session. A full review round past these
-runs only after a failed test or a failed live probe. A design objection that no
-test covers goes to the owner for a decision.
-
-A fix batch gets a diff-only confirm, not a re-review, when all of these are
-true:
-
-- Every finding in the batch is NIT or SUGGESTION.
-- The batch fixes what the findings name. It does not redesign the change, add
-  a feature, change configuration, or change a rule or skill file.
-- For each test the batch changes, a new break-fail-restore result line exists
-  (**code-implementation**, Phase 4). With no such line, the batch gets a
-  re-review.
-- The batch diff is at most about 50 changed lines. A bigger batch gets a
-  re-review.
-- The quality gate (**code-implementation**, Phase 4) passes on the batch.
-
-The companion reads its own batch diff once more and confirms.
-
----
-
 ## Verification Evidence
 
 The review reads the author's gate result instead of re-running the full suite;
-CI reruns the same suite on the push. A red run is a failure to report or a
-flake to fix, and never a reason to re-run until green. The review may run one
-targeted test when a specific claim needs one, and lists anything it did not
-verify under `Not verified`.
+CI reruns the same suite on the push. The gate result is the latest gate line
+(command, exit status, counts) in the open task notes under
+`<project notes>/tasks/`, or the CI status of a pushed branch (`gh pr checks`,
+read-only). When neither exists for the reviewed commits, the review runs the
+project suite once. A red run is a failure to report or a flake to fix, and
+never a reason to re-run until green. The review may run one targeted test
+when a specific claim needs one, and lists anything it did not verify under
+`Not verified`.
 
 A permission fix or a configuration fix is not closed until one live command
 runs through the real engine. A test over a mirror or a copy of the engine
@@ -237,20 +208,6 @@ nothing. Two rules bind it:
 - No hardcoded credentials; environment variables used properly
 - Service roles and IAM policies follow least privilege
 - Dependency/image version changes tested
-
----
-
-## PR Size Strategy
-
-These bands measure the diff of one pull request, not the length of one file;
-file length belongs to the **file-length-policy** skill.
-
-| Size | Lines | Approach |
-|------|-------|----------|
-| 🟢 Small | < 200 | Full review using entire checklist |
-| 🟡 Medium | 200-500 | Deep review on changed files; quick scan on related files |
-| 🟠 Large | 500-1000 | Ask to split. If can't, review by commit or feature boundary |
-| 🔴 Excessive | > 1000 | Request smaller PRs before reviewing |
 
 ---
 

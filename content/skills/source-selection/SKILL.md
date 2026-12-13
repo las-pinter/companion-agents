@@ -14,6 +14,11 @@ that the session lists; each harness names MCP tools its own way. The
 companion-agents repository holds a sample server setup in
 `config/mcp.json.example`.
 
+A session may lack some of these servers. Skip a source the session does not
+list and take the next one in the fallback chain; the built-in web search and
+web fetch tools stand in for Exa. Say which sources you used and which were
+missing.
+
 ## Research Rules
 
 - Restate the question before you search when it is ambiguous.
@@ -168,9 +173,9 @@ back from today.
   ↓ (poor results)
 2nd: Next best source (from patterns above)
   ↓ (still poor)
-3rd: Exa (broadest coverage)
+3rd: Exa, or the built-in web search (broadest coverage)
   ↓ (still poor)
-4th: the Exa fetch call on specific promising URLs
+4th: a page fetch (Exa or built-in) on specific promising URLs
   ↓ (still poor)
 Report: "Unable to find satisfactory results — here's what was tried"
 ```

@@ -183,8 +183,8 @@ Code writes several streaming lines for one assistant message; dedupe by
   review; when it has no timestamp, use the first timestamp in the reviewer
   subagent transcript. The end is the reviewer's completion. A run with no
   verdict still counts as reviewer time. Do not count the span again as
-  `tool Task` or `model`.
-- `unattributed`: every other gap, including user think time, a stalled ask, a
+  `tool Agent` (`tool Task` in older transcripts) or `model`.
+- `unattributed`: every other gap, including owner think time, a stalled ask, a
   compaction pause, and a non-reviewer subagent span that no tool result
   covers.
 
@@ -332,13 +332,13 @@ one it updated, and one it retired. It prints each rule action it finds, with
 the rule file name. A printed rule action counts inside the Step 4 list of 1
 to 3 actions. It does not add a second list.
 
-The folder holds at most 8 files and 200 lines in total. At 8 files or 200
-lines, the printed action names the rule to retire or the two rules to merge.
+The **project-notes** skill sets the folder budget. When the folder is at the
+budget, the printed action names the rule to retire or the two rules to merge.
 The same edit makes that change.
 
 When the session caused a lesson that no rule holds, the retro proposes the
-missing rule action as an action. The owner is the companion, in a later turn
-after the owner agrees.
+missing rule as an action. The retro does not write it: the companion writes
+it in a later turn, after the owner agrees.
 
 ## Output Shape
 

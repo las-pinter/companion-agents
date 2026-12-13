@@ -7,7 +7,7 @@ description: Grill the user in frontier rounds until every decision is settled.
 
 ## Purpose
 
-Grill the user until every decision is settled. The interview turns a vague
+Grill the owner until every decision is settled. The interview turns a vague
 request into a settled set of decisions. The study is created at the first
 round and records each round; the owner accepts it only when the frontier is
 empty.
@@ -29,7 +29,9 @@ Model the request as a tree of decisions.
    call, a wider frontier takes several calls in the same round.
 3. Put the recommendation first among the options, marked as recommended.
    Word the question so accepting the recommendation is one choice: "yes"
-   means the recommendation.
+   means the recommendation. Two cases carry no recommendation: an
+   architectural decision with no obvious answer, and an "I don't know"
+   answer. Both get 2 to 3 options with trade-offs.
 4. Never put two dependent questions in the same round.
 5. Settle the answers into the study on disk before the next round.
    Recompute the frontier.
@@ -38,11 +40,9 @@ Model the request as a tree of decisions.
 ## Facts vs Decisions
 
 - A fact is findable. Find it yourself: read the codebase, or search.
-- A decision belongs to the user. Surface it in a question round.
-- Never ask the user for a fact you can find.
+- A decision belongs to the owner. Surface it in a question round.
+- Never ask the owner for a fact you can find.
 - Never answer your own decision question.
-- For an architectural decision with no obvious answer, give 2 to 3 options
-  with trade-offs; do not pick one alone.
 
 ## Findings
 
@@ -52,7 +52,7 @@ Model the request as a tree of decisions.
   into this one.
 - A running look-up does not hold the frontier. Only the questions that depend
   on it wait; ask the rest of the round now.
-- Do not ask the user for anything a look-up can settle.
+- Do not ask the owner for anything a look-up can settle.
 
 ## Recording
 
@@ -73,7 +73,7 @@ and re-read the study when the context no longer holds it.
 ## Handling "I don't know"
 
 - Treat "I don't know" as a real answer. Do not guess.
-- Offer 2 to 3 bounded options with trade-offs.
+- Offer 2 to 3 bounded options with trade-offs (round step 3).
 - If the answer stays unknown, flag an open gap with a named owner, or propose
   a small prototype.
 
@@ -92,9 +92,9 @@ the owner accepts the study. The **project-notes** skill owns the
 
 ## Self-Check
 
-- Every question has a recommendation.
+- Every question has a recommendation, except the two cases in round step 3.
 - No round holds two dependent questions.
-- No open decision is left for the developer to make.
+- No decision is left open.
 - The document contains no persona or theme language.
 
 ## Related Skills

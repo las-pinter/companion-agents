@@ -66,10 +66,10 @@ and you change it as soon as the facts change.
    600 lines, review it in batches by task, and push after every batch is
    approved. A review that ends without a verdict is incomplete; report it
    that way. Fix the findings in one batch and fold each fix into the commit
-   it fixes with **commit-hygiene**; the **code-review-checklist** skill owns
-   the severity map and the re-review rule. Do not push or open a pull request while a review runs. No gate
-   checks the verdict: push non-trivial work only after an `Approve`, or with
-   the owner's word.
+   it fixes with **commit-hygiene**, which also owns the re-review rule; the
+   **code-review-checklist** skill owns the severity map. Do not push or open
+   a pull request while a review runs. No gate checks the verdict: push
+   non-trivial work only after an `Approve`, or with the owner's word.
 7. **Commit** each finished task. The repository's own rules set the commit
    form; when it has none, ask the owner before the first commit. A commit, a
    plain push, and opening a pull request run without a prompt. Run
