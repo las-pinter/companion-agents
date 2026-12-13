@@ -89,8 +89,17 @@ transcript under the Claude config folder (`CLAUDE_CONFIG_DIR`, else
 `doctrine.ts` adds what settings rules cannot express. `AGENTS.md` owns the
 rule; `tests/claude-doctrine.test.ts` holds the matrix.
 
+- The companion is denied a refused call shape
+  (`platforms/shared/shell/shape.ts`), with a reason that names the fix: an
+  inline python / node / perl / ruby edit, a shell file write (`sed -i`,
+  `perl -i`, `tee`, an output redirect to a file), a `git commit` or
+  `git push` beside a command that is not git, and a `gh`, `curl`, or `wget`
+  command beside anything but a read filter. In auto mode an `ask` runs
+  unseen, so a deny is the only verdict the agent reads.
 - The companion: any git command, a plain `git push`, and `gh pr create` /
-  `gh pr new` are allowed when every other part of the command is inert. The inert parts are a `cd` into the session working
+  `gh pr new` are allowed when the call shape passes and every other part of
+  the command is inert. A commit or push call holds only git commands, so the
+  inert parts apply to other git work. The inert parts are a `cd` into the session working
   directory or an additional working directory (read from
   `permissions.additionalDirectories` in the managed, user, and project
   settings, because the hook input carries only `cwd`), a plain read-only git
@@ -104,11 +113,9 @@ rule; `tests/claude-doctrine.test.ts` holds the matrix.
   `gh pr` / `run` / `release` write, a git config override, an upload-pack or
   transport helper URL, a merge strategy, a git verb that runs another program,
   writes config, or reaches a remote, and any wrapped or runtime-shaped
-  command ask; a substitution and an output redirect to a file on a history
-  command are runtime-shaped. A `tee`, an output redirect on any other
-  command, or a `cd` elsewhere removes the allowance, so Claude Code's own
-  flow decides. A risky form of an everyday command (`find -exec`, `sed -i`,
-  `awk` `system()`, `node -e`, `xargs rm`, a `curl` upload or output,
+  command ask; a substitution on a history command is runtime-shaped. A `cd`
+  elsewhere removes the allowance, so Claude Code's own flow decides. A risky
+  form of an everyday command (`find -exec`, `awk` `system()`, `node -e`, `xargs rm`, a `curl` upload or output,
   `git reflog expire`, a `kubectl` secret read; `platforms/shared/shell/danger.ts`)
   asks, also beside allowed git work.
 - Every other plugin agent (the reviewer) is denied all of those, every risky

@@ -128,7 +128,8 @@ session.
 | --- | --- | --- |
 | companion | `SessionStart` | `context.ts session`: the platform note and the theme persona (the profession is the agent prompt). |
 | companion | `SessionStart` | `context.ts startup`: the session id and the read list. |
-| companion | `PermissionRequest` | `gate.ts permission`: allow git work (a commit, a plain push, `gh pr create`); return no decision otherwise, a risky form included, so Kiro shows its own prompt. A chain of git work and inert parts (a session cd, a read, a formatter, a pipe filter, a quoted commit heredoc) is allowed; a cd outside the session asks. |
+| companion | `PermissionRequest` | `gate.ts permission`: allow git work (a commit, a plain push, `gh pr create`); return no decision otherwise, a risky form included, so Kiro shows its own prompt. A chain of git work and inert parts (a session cd, a read, a formatter, a pipe filter) is allowed when no commit or push is in it; a cd outside the session asks. |
+| companion | `PreToolUse` | `gate.ts pretool companion`: deny a refused call shape (`platforms/shared/shell/shape.ts`: an inline script edit, a shell file write, a commit or push beside a command that is not git, a `gh` / `curl` / `wget` beside anything but a read filter) with exit 2 and the reason. Every other call passes silently, because the `allow` globs skip the permission hook. |
 | companion | `PreCompact` | `compact.ts pre`: store the manifest and print guidance for the summarizer. |
 | companion | `PostCompact` | `compact.ts post`: store the summary, fold the task log at its cap, and print the ordered reload list. |
 | companion | `SessionEnd` | `session-log-end.ts hook`: detach the session-log writer when the session has no entry. |
