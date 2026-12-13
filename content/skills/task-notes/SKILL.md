@@ -1,6 +1,6 @@
 ---
 name: task-notes
-description: The working file for one task - goal, plan with step status, decisions, pinned documents, and a log. Create it when a task needs more than a few steps; update it whenever the plan changes. Compaction recovery and the session logs read it.
+description: The working file for one task - goal, plan with step status, decisions, pinned documents, and a log. Use when a task needs more than a few steps; update it whenever the plan changes.
 ---
 
 # Task Notes

@@ -1,6 +1,6 @@
 ---
 name: test-strategy-selection
-description: Choose the right type of tests — unit, integration, contract, e2e, static — based on risk, context, and ROI.
+description: Chooses the test level for a change (static, unit, integration, contract, end-to-end) and the seam to test at. Use when deciding what tests a change needs.
 ---
 
 # Test Strategy Selection

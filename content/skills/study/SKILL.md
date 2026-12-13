@@ -1,6 +1,6 @@
 ---
 name: study
-description: Write and maintain one study document from settled interview decisions.
+description: Writes and maintains one study document (goal, decisions, tasks with size scores, risks, acceptance) from settled interview decisions. Use from the first interview round until the owner accepts the study.
 ---
 
 # Study

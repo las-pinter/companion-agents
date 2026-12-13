@@ -1,6 +1,6 @@
 ---
 name: source-selection
-description: Decision rules for choosing between Context7, DeepWiki, and Exa based on query type.
+description: Chooses the research source for a question outside the repository - Context7 for library APIs, DeepWiki for repository internals, Exa or the built-in web search for current information and practice. Use before external research.
 ---
 
 # Source Selection

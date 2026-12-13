@@ -1,6 +1,6 @@
 ---
 name: regression-identification
-description: Identify which existing tests are relevant to code changes and what new tests are needed to cover gaps.
+description: Finds the existing tests a code change affects and the new tests it needs to close coverage gaps. Use after a code change, before choosing which tests to run and write.
 ---
 
 # Regression Identification

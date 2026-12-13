@@ -1,6 +1,6 @@
 ---
 name: interview
-description: Grill the user in frontier rounds until every decision is settled.
+description: Planning interview that asks the owner rounds of decisions whose prerequisites are settled, until no decision is open. Use at the start of a non-trivial task, together with the study skill.
 ---
 
 # Interview

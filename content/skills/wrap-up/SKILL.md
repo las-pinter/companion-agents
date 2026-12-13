@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: Write or rewrite this session's log, and close or update the task notes. Run it before the owner ends the session, when the owner asks to wrap up, or after a large piece of work. Safe to run more than once.
+description: Writes or rewrites this session's log, and closes or updates the task notes. Use before the owner ends the session, when the owner asks to wrap up, or after a large piece of work. Safe to run more than once.
 ---
 
 ## Platform branch

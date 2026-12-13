@@ -1,6 +1,6 @@
 ---
 name: code-review-checklist
-description: Structured checklist for reviewing code changes — severity taxonomy, methodology, domain-specific checks, and anti-patterns.
+description: Review method, the two review axes, the severity labels, and the severity-to-verdict map. Use when reviewing a change, and when triaging review findings.
 ---
 
 # Code Review Checklist

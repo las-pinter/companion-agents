@@ -1,6 +1,6 @@
 ---
 name: file-length-policy
-description: Shared file-length law for every coding agent and repository — the tiers, the exemptions, and the counting rule.
+description: File-length tiers, exemptions, and the counting rule shared by every repository. Use when a file grows long, when splitting a file, or when reviewing file size.
 ---
 
 # File Length Policy

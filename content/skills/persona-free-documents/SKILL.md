@@ -1,6 +1,6 @@
 ---
 name: persona-free-documents
-description: Two rules for durable artifacts — studies, notes, session logs, reports, release notes, and code comments stay persona-free and name no plan or outside-repo source; chat keeps the persona.
+description: Keeps durable text persona-free and free of references to plans or outside sources (studies, notes, session logs, reports, release notes, commit messages, code comments). Use before writing any durable artifact; chat keeps the persona.
 ---
 
 # Persona-Free Documents

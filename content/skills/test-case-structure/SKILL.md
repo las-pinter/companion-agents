@@ -1,6 +1,6 @@
 ---
 name: test-case-structure
-description: Language-agnostic structure, naming conventions, and rules for writing clear, maintainable test cases.
+description: Rules for writing test cases - behavior names, independent expected values, refactor-safe tests, flaky-test handling, and the report form for a production defect a test finds. Use when writing or changing tests.
 ---
 
 # Test Case Structure

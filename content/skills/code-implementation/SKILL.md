@@ -1,6 +1,6 @@
 ---
 name: code-implementation
-description: Language-agnostic code implementation workflow for features, bugs, refactors, and tests.
+description: Implementation workflow for a feature, bug fix, refactor, or test - read first, write, prove each new test can fail, and run the language gate. Use for every code change.
 ---
 
 # Code Implementation

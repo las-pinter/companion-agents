@@ -1,6 +1,6 @@
 ---
 name: visualize
-description: Turn this session's work into one visual document - a graphic-first HTML one-pager by default, or slides or Markdown - saved in the project notes. Run it with /companion-agents:visualize.
+description: Turns this session's work into one visual document - a graphic-first HTML one-pager by default, or slides or Markdown - saved in the project notes. Use only when the owner runs /companion-agents:visualize.
 argument-hint: "[html|slides|md] [what to show]"
 disable-model-invocation: true
 ---

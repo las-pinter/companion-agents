@@ -1,6 +1,6 @@
 ---
 name: project-notes
-description: Persona-free project notes, rules, and studies for each repository, under `agent-notes/project-notes/<project>/`. Read the rules and summary at session start; write on a significant discovery or an owner correction.
+description: Persona-free project notes for each repository under `agent-notes/project-notes/<project>/` - rules, summary, tech notes, and studies. Use at session start to read the rules and summary, and when a significant discovery or an owner correction should be recorded.
 ---
 
 # Project Notes

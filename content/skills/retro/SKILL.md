@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Print-only blameless retrospective of the current companion session - the AAR spine, seven environment categories, and routed actions. Run it with /companion-agents:retro.
+description: Print-only blameless retrospective of the current companion session - the after-action review spine, seven environment categories, and routed actions. Use only when the owner runs /companion-agents:retro.
 disable-model-invocation: true
 ---
 

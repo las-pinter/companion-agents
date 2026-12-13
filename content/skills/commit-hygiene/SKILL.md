@@ -1,6 +1,6 @@
 ---
 name: commit-hygiene
-description: Final quality gate on completed work — review the commit chain, verify the tree, and squash workarounds before push.
+description: Final check of the commit chain - classify the commits, verify the final tree, squash workarounds, fold review fixes, and batch re-reviews. Use before every push or pull request, and when review findings are fixed.
 ---
 
 # Commit Hygiene
