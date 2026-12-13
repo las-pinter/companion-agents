@@ -1,13 +1,13 @@
 ---
 name: interview
-description: Grill the user in frontier rounds until every decision is settled.
+description: Planning interview that asks the owner rounds of decisions whose prerequisites are settled, until no decision is open. Use at the start of a non-trivial task, together with the study skill.
 ---
 
 # Interview
 
 ## Purpose
 
-Grill the user until every decision is settled. The interview turns a vague
+Grill the owner until every decision is settled. The interview turns a vague
 request into a settled set of decisions. The study is created at the first
 round and records each round; the owner accepts it only when the frontier is
 empty.
@@ -29,20 +29,21 @@ Model the request as a tree of decisions.
    call, a wider frontier takes several calls in the same round.
 3. Put the recommendation first among the options, marked as recommended.
    Word the question so accepting the recommendation is one choice: "yes"
-   means the recommendation.
+   means the recommendation. Two cases carry no recommendation: an
+   architectural decision with no obvious answer, and an "I don't know"
+   answer. Both get 2 to 3 options with trade-offs.
 4. Never put two dependent questions in the same round.
-5. Settle the answers into the study on disk before the next round.
-   Recompute the frontier.
+5. Settle the answers into the study on disk before the next round, so a
+   compaction loses nothing; re-read the study when the context no longer
+   holds it. Recompute the frontier.
 6. Repeat until the frontier is empty.
 
 ## Facts vs Decisions
 
 - A fact is findable. Find it yourself: read the codebase, or search.
-- A decision belongs to the user. Surface it in a question round.
-- Never ask the user for a fact you can find.
+- A decision belongs to the owner. Surface it in a question round.
+- Never ask the owner for a fact you can find.
 - Never answer your own decision question.
-- For an architectural decision with no obvious answer, give 2 to 3 options
-  with trade-offs; do not pick one alone.
 
 ## Findings
 
@@ -52,7 +53,7 @@ Model the request as a tree of decisions.
   into this one.
 - A running look-up does not hold the frontier. Only the questions that depend
   on it wait; ask the rest of the round now.
-- Do not ask the user for anything a look-up can settle.
+- Do not ask the owner for anything a look-up can settle.
 
 ## Recording
 
@@ -64,16 +65,10 @@ After each round, write into the study document:
 
 The study document is the living record. See the **study** skill.
 
-## Memory
-
-The study on disk is the record of the interview. Context can be compacted
-between rounds, so write each round into the study before you ask the next one,
-and re-read the study when the context no longer holds it.
-
 ## Handling "I don't know"
 
 - Treat "I don't know" as a real answer. Do not guess.
-- Offer 2 to 3 bounded options with trade-offs.
+- Offer 2 to 3 bounded options with trade-offs (round step 3).
 - If the answer stays unknown, flag an open gap with a named owner, or propose
   a small prototype.
 
@@ -92,9 +87,9 @@ the owner accepts the study. The **project-notes** skill owns the
 
 ## Self-Check
 
-- Every question has a recommendation.
+- Every question has a recommendation, except the two cases in round step 3.
 - No round holds two dependent questions.
-- No open decision is left for the developer to make.
+- No decision is left open.
 - The document contains no persona or theme language.
 
 ## Related Skills

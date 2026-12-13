@@ -1,105 +1,55 @@
 ---
 name: regression-identification
-description: Identify which existing tests are relevant to code changes and what new tests are needed to cover gaps.
+description: Finds the existing tests a code change affects and the new tests it needs to close coverage gaps. Use after a code change, before choosing which tests to run and write.
 ---
 
 # Regression Identification
 
-## Core Methodology (5 Steps)
+## 1. Name the Changed Units
 
-### Step 1: Identify Changed Units
+Read the change with `git diff` and tag each unit:
 
-Map exactly what changed using `git diff`. Categorize each change:
-- `[ADD]` — New code added
-- `[MOD]` — Existing code modified
-- `[DEL]` — Code removed
-- `[REF]` — Code restructured (behavior unchanged)
-- `[CFG]` — Configuration/environment changes
+- `[ADD]` new code, `[MOD]` changed code, `[DEL]` removed code;
+- `[REF]` restructured with behavior unchanged;
+- `[CFG]` configuration or environment.
 
-Track: which functions/methods were touched, which files, whether interfaces/contracts changed, whether data schemas changed.
+Note whether an interface, a contract, or a data schema changed.
 
-### Step 2: Trace Dependents
+## 2. Trace Dependents
 
-For every changed file, trace at minimum:
-1. Direct callers/importers
-2. Test files for the changed module
-3. Test files for callers of the changed module
+For each changed file, find its direct callers and importers, the tests of
+the changed module, and the tests of those callers. Follow transitive callers
+while each step still reaches code the change can break.
 
-**Dependency mapping techniques:**
+## 3. Check Existing Coverage
 
-| Technique | How | Best For |
-|-----------|-----|---------|
-| Static grep/search | Search for imports/references | Quick, small-medium projects |
-| Build graph traversal | Use build system deps | Large projects |
-| Dynamic call tracing | Run coverage tools on existing tests | Precise method-level mapping |
+| Changed unit | Check |
+|---|---|
+| Changed function | A test calls it with the inputs the change touches. |
+| Changed behavior | No test still asserts the old behavior. |
+| Removed code | Its tests are removed or rewritten, not left passing on nothing. |
+| Error path | The changed error handling has a test. |
 
-Flag changes with radius > 3 modules as high-risk. Stop tracing at 5+ modules deep (diminishing returns).
+Run the affected existing tests, not only the new ones. A test updated for new
+behavior must assert the new behavior, not merely pass.
 
-### Step 3: Check Existing Coverage
+## 4. Name the Gaps
 
-For each changed unit:
+| Gap | Level for the new test |
+|---|---|
+| New code with no test | Unit |
+| Behavior changed, tests unchanged | Unit, plus integration where callers depend on it |
+| Bug fixed with no test that reproduces it | The lowest level that shows the bug |
+| Refactor that lowered coverage | A characterization test at the old seam |
+| Integration point or interface changed | Integration or contract test over every caller |
+| Dependency upgraded | The full integration suite |
+| Data schema migrated | Migration forward and rollback, then data integrity |
 
-| Scenario | Check |
-|----------|-------|
-| Changed function | Does a test call this with relevant inputs? |
-| New function | Is there a new test? |
-| Changed behavior | Do tests assert the OLD behavior that changed? |
-| Removed code | Were there tests for the removed functionality? |
-| Error paths | Are error handling changes tested? |
+Choose any other level with **test-strategy-selection**.
 
-Run the relevant existing tests and confirm: all previously passing tests still pass, and any test updated for new behavior is correct.
+## Rules
 
-### Step 4: Identify Gaps
-
-| Pattern | What's Missing | Risk |
-|---------|---------------|------|
-| New code, no tests | Untested new functionality | 🔴 High |
-| Behavior changed, tests unchanged | Tests pass for wrong reasons | 🔴 High |
-| Bug fixed, no regression test | Same bug can reappear | 🟠 Medium |
-| Refactored code, coverage dropped | Previously tested paths untested | 🟠 Medium |
-| Integration point changed, no integration test | Interface mismatch | 🔴 High |
-| Dependency upgraded, no integration test | Breaking change undetected | 🟠 Medium |
-
-**Prioritize gaps by:** business criticality → change complexity → defect probability → test proximity.
-
-### Step 5: Write New Tests
-
-Choose the level for each new test with the **test-strategy-selection** skill.
-One rule stays here: a bug fix gets a test that reproduces the bug, at the
-lowest level that shows it.
-
----
-
-## Change Impact Heuristics
-
-| Change Type | What to Test |
-|-------------|-------------|
-| Bug fix | Fix + adjacent behavior |
-| Refactor (no behavior change) | Run existing; add characterization tests if missing |
-| New feature | New paths; verify integration points unchanged |
-| Interface/API change | All callers; contract tests; backward compat |
-| Dependency upgrade | Full suite; check changelog for breaking changes |
-| Data schema migration | Migration forward + rollback; data integrity |
-
----
-
-## Tiered Regression Strategy
-
-| Tier | Trigger | Scope | Budget |
-|------|---------|-------|--------|
-| **Tier 1: Smoke** | Every commit | 20-30 critical tests | < 2 min |
-| **Tier 2: Selective** | Every PR/merge | Impact-analyzed tests from Steps 1-3 | < 15 min |
-| **Tier 3: Complete** | Merge to main | Full test suite | Nightly |
-| **Tier 4: Full E2E** | Pre-release | E2E + manual exploration | Before release |
-
-For individual changes, apply **Tier 2** — selective, impact-analyzed regression.
-
----
-
-## Core Rules
-
-1. Never mark a change done without running the relevant existing tests
-2. Turn every production bug into a regression test — the fix isn't complete without it
-3. Refactors: test coverage must increase or stay the same, never decrease
-4. Dependency changes: always run the full integration test suite
-5. Trace transitive dependencies, not just direct ones
+- Do not mark a change done before the affected existing tests ran.
+- Every fixed bug gets a test that reproduces it; the fix is not complete
+  without it.
+- A refactor keeps coverage the same or raises it.

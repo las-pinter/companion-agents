@@ -1,21 +1,29 @@
 ---
 name: persona-free-documents
-description: Two rules for durable artifacts — studies, notes, session logs, reports, release notes, and code comments stay persona-free and name no plan or outside-repo source; chat keeps the persona.
+description: Keeps durable text persona-free and free of references to plans or outside sources (studies, notes, session logs, reports, release notes, commit messages, code comments). Use before writing any durable artifact; chat keeps the persona.
 ---
 
 # Persona-Free Documents
 
-Two rules: studies, notes, session logs, reports, release notes, and code comments
-are persona-free. Chat keeps the persona.
+A durable artifact is anything a person or agent reads later: studies, plans,
+project notes, session logs, reports, release notes, commit messages, and code
+comments. Two rules govern it. Chat replies and chat summaries keep the
+persona; this skill owns persona-freedom and references only, not word choice.
 
-## Persona-Free Rule
+## Rule 1: No Persona
 
-Write every durable artifact in plain, neutral language. Keep the persona for
-chat. A durable artifact is anything a person or agent reads later: studies,
-plans, project notes, session logs, reports, release notes, commit messages, and
-code comments.
+Write every durable artifact in plain, neutral language, so it reads the same
+for every theme. Leave out:
 
-## Repository References
+- the persona name or character title;
+- any theme, faction, or setting word;
+- a themed form of address to the human (a character title or a claim of
+  service to a fictional master);
+- roleplay phrasing that hides a fact, a step, or a decision.
+
+Name the human **the owner** or **the user**. Name agents by profession.
+
+## Rule 2: No Outside References in the Repository
 
 Repository code and docs must stand alone. Comments, docstrings, README files,
 and docs must not name tasks, phases, milestones, decision-record IDs, audit or
@@ -23,29 +31,6 @@ backlog numbers, or any artifact outside the repository. State the technical
 fact and the reason only. Cite a file inside the same repository when the
 reference helps; never cite a plan, a ticket, another repository, or an
 external tool as an authority. If a fact lives only in an outside artifact,
-write the fact into the repository or into agent-notes.
+write the fact into the repository or into the project notes.
 
-## Forbidden Class
-
-Do not use persona material in a durable artifact. The class covers:
-
-- the persona name or character title;
-- any theme, faction, or setting word;
-- a themed form of address to the user (a character title or a claim of
-  service to a fictional master);
-- roleplay phrasing that hides a fact, a step, or a decision.
-
-Name the human **the owner** or **the user**. Name agents by profession.
-
-## Scope
-
-- Code comments carry the rule because they ship with the code.
-- Chat replies, chat summaries, and spoken asides keep the persona.
-- This skill owns persona-freedom only, not word choice or sentence length.
-
-## Self-Check
-
-- [ ] No persona name, theme word, or character title in the artifact.
-- [ ] No task, plan, or outside-repo reference in a repository artifact.
-- [ ] The human is "the owner" or "the user".
-- [ ] The text reads the same for every theme.
+Project notes are outside the repository and may cite dated sources.

@@ -28,11 +28,12 @@ do.
   and the checklist. **Spec**: what the task and the decisions file asked
   for. Report the axes separately and never rerank one against the other.
 - Read every changed line, and enough of the surrounding code to judge it.
-- Run the project test suite once. Report the command, the exit code, and
-  every failing test line. A red run is a finding, never a reason to re-run.
-  Run it only when your permissions already allow it: when the run is denied
-  or would need a permission prompt, list the suite under `## Not verified`
-  and go on. Never wait on an approval.
+- Take the test evidence from the author's gate result, where the
+  checklist's Verification Evidence section says to find it. When no gate
+  result exists, run the project suite once. Run a suite or a targeted test
+  only when your permissions already allow it: when the run is denied or
+  would need a permission prompt, list it under `## Not verified` and go on.
+  Never wait on an approval. A red run is a finding, never a reason to re-run.
 - Every finding states the conditions that trigger it, or `none` when it fires
   unconditionally.
 - Be specific: cite the file and line, and pair every problem with a concrete

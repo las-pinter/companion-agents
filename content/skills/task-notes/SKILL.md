@@ -1,6 +1,6 @@
 ---
 name: task-notes
-description: The working file for one task - goal, plan with step status, decisions, pinned documents, and a log. Create it when a task needs more than a few steps; update it whenever the plan changes. Compaction recovery and the session logs read it.
+description: The working file for one task - goal, plan with step status, decisions, pinned documents, and a log. Use when a task needs more than a few steps; update it whenever the plan changes.
 ---
 
 # Task Notes
@@ -78,6 +78,9 @@ plain kebab-case slug. When the log folds, its archive is
 - **Log** only what a later reader needs: a blocker, a rule change, a
   compaction line. Some adapters write the compaction line from a hook; when
   none appears after a compaction, write it yourself.
+- **Log the gate.** After each language-gate run on commits that a review
+  will cover, log one gate line: the commit range, each command, its exit
+  status, and the test counts. The reviewer reads its test evidence from it.
 - **Cap the Log.** The `## Log` section holds at most 100 non-blank lines.
   When it passes, fold the oldest whole entries into `<slug>.history.md`
   until 50 lines remain, and leave one pointer line:
