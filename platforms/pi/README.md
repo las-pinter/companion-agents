@@ -95,9 +95,12 @@ code without the author's reasoning.
 - **`platforms/shared/review/review.ts`** is pure: it reads a diff and a status
   into a `Change`, names it with a 16-character hash (`reviewKey`), parses the
   verdict, and decides the gate. **`brief.ts`** builds the brief below.
-- The review starts from a **three-field brief**, never a checklist: `Scope`
-  (a ref, a range, or paths), `Task` (one line: goal and study task id), and
-  `Decisions` (the file that holds the owner decisions, or `none`).
+- The review starts from a **five-field brief** of facts, never a checklist:
+  `Scope` (a ref, a range, or paths), `Files` (the paths the author changed,
+  which the reviewer compares with the diff), `Task` (one line: goal and
+  task), `Decisions` (the file that holds the owner decisions, or `none`), and
+  `Tests` (one line: the author's gate result, the reviewer's test evidence
+  when its range covers the scope). `cutFiles` keeps path tokens only.
   `normalizeScope` cuts the scope at the first label (`Check:`), the first line
   break, or the first option token (`--all`), and returns what it cut, so the
   author hears what went nowhere. A scope that is plain prose survives that cut;
@@ -113,8 +116,9 @@ code without the author's reasoning.
   `studies/index.md` (two in progress names `none` and both titles, never a
   guess), and the task is that study's `<title> - <Next action>`, else the
   commit subjects of the scope cut to one line.
-- The **`review` tool** takes `scope`, `task`, and `decisions`; the `/review`
-  command takes a bare scope or `scope=` / `task=` / `decisions=` labels, and a
+- The **`review` tool** takes `scope`, `files`, `task`, `decisions`, and
+  `tests`; the `/review` command takes a bare scope or `scope=` / `files=` /
+  `task=` / `decisions=` / `tests=` labels, and a
   quoted value may hold a label of its own. Both spawn
   `pi --extension <this file> -p --no-session --agent companion-agents:reviewer
   --tools read,grep,find,ls,bash --append-system-prompt <body> <task>`. Passing

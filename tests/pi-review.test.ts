@@ -23,9 +23,11 @@ import {
 } from "../platforms/shared/review/review.ts";
 import {
 	buildBrief,
+	cutFiles,
 	deriveDecisions,
 	deriveTask,
 	finalizeBrief,
+	hasReviewLabel,
 	isWorkingTreeScope,
 	nextAction,
 	normalizeScope,
@@ -42,6 +44,9 @@ import {
 	UNCOMMITTED,
 } from "../platforms/shared/review/brief.ts";
 import { EXTENSION_FILE } from "../platforms/pi/scripts/review-run.ts";
+
+/** The author's fact fields, empty: the finalize tests are about task and decisions. */
+const NO_FACTS = { files: "none", tests: "none" };
 
 const DIFF = [
 	"diff --git a/src/gate.ts b/src/gate.ts",
@@ -157,20 +162,52 @@ describe("pi review: the verdict a reviewer states", () => {
 });
 
 describe("pi review: the reviewer task", () => {
-	test("the prompt carries the three fields, the Pi skill spelling, and the verdict line", () => {
-		const prompt = reviewerPrompt({ scope: "main", task: "cutover", decisions: "agent-notes/study.md" });
+	test("the prompt carries the five fields, the Pi skill spelling, and the verdict line", () => {
+		const prompt = reviewerPrompt({
+			scope: "main",
+			files: "src/a.ts src/b.ts",
+			task: "cutover",
+			decisions: "agent-notes/study.md",
+			tests: "main..HEAD: npm test exit 0, 12 pass",
+		});
 		assert.match(prompt, /^Scope: main$/m);
+		assert.match(prompt, /^Files: src\/a\.ts, src\/b\.ts$/m);
 		assert.match(prompt, /^Task: cutover$/m);
 		assert.match(prompt, /^Decisions: agent-notes\/study\.md$/m);
+		assert.match(prompt, /^Tests: main\.\.HEAD: npm test exit 0, 12 pass$/m);
 		assert.match(prompt, /no plugin prefix/);
 		assert.match(prompt, /## Verdict/);
 	});
 
-	test("an empty brief still names all three fields", () => {
+	test("an empty brief still names all five fields", () => {
 		const prompt = reviewerPrompt({});
 		assert.match(prompt, /^Scope: the uncommitted change in this repository$/m);
+		assert.match(prompt, /^Files: none$/m);
 		assert.match(prompt, /^Task: none$/m);
 		assert.match(prompt, /^Decisions: none$/m);
+		assert.match(prompt, /^Tests: none$/m);
+	});
+
+	test("the file list takes commas and line breaks, and ends at an account", () => {
+		assert.deepEqual(cutFiles("a.ts, b.ts\nc.ts"), { files: "a.ts, b.ts, c.ts", rest: "" });
+		const cut = cutFiles("a.ts b.ts Check: the gate is untouched");
+		assert.equal(cut.files, "a.ts, b.ts");
+		assert.equal(cut.rest, "Check: the gate is untouched");
+		assert.equal(cutFiles("a.ts also, look at b.ts").files, "a.ts");
+		assert.equal(cutFiles("a.ts --all").rest, "--all");
+	});
+
+	test("a long file list is cut, and the rest is named back", () => {
+		const many = Array.from({ length: 60 }, (_, index) => `f${index}.ts`).join(" ");
+		const { brief, dropped } = buildBrief({ files: many });
+		assert.equal(brief.files.split(", ").length, 50);
+		assert.match(dropped, /^f50\.ts f51\.ts/);
+	});
+
+	test("the gate result is one line, and a second line is named back", () => {
+		const { brief, dropped } = buildBrief({ tests: "a..b: npm test exit 0, 3 pass\nAlso, the hook is safe" });
+		assert.equal(brief.tests, "a..b: npm test exit 0, 3 pass");
+		assert.match(dropped, /the hook is safe/);
 	});
 
 	test("a colon inside a task value survives, because a task line may hold one", () => {
@@ -319,14 +356,14 @@ const INDEX = "| Study | Stage | Updated | Path |\n|---|---|---|---|\n| Brief | 
 
 describe("pi review: the brief is cut once", () => {
 	test("a derived task keeps a claim word, because it is not cut twice", () => {
-		const brief = { scope: "main", task: "Review Brief - check the derived task", decisions: "none" };
+		const brief = { ...NO_FACTS, scope: "main", task: "Review Brief - check the derived task", decisions: "none" };
 		assert.match(promptForBrief(brief), /^Task: Review Brief - check the derived task$/m);
 	});
 
 	test("a study supplies the task and the notes supply the decisions", () => {
 		const status = "# Brief - Status\n\n- **Next action:** check the gate and also the docs\n";
 		const finalized = finalizeBrief(
-			{ scope: "main", task: "none", decisions: "none" },
+			{ ...NO_FACTS, scope: "main", task: "none", decisions: "none" },
 			{ task: false, decisions: false },
 			{ notesDir: "/notes", indexText: INDEX, readFile: () => status },
 		);
@@ -339,7 +376,7 @@ describe("pi review: the brief is cut once", () => {
 	test("an author's task is never overwritten, even with a study in progress", () => {
 		const status = "# Brief - Status\n\n- **Next action:** the study's own step\n";
 		const finalized = finalizeBrief(
-			{ scope: "main", task: "the author's task", decisions: "none" },
+			{ ...NO_FACTS, scope: "main", task: "the author's task", decisions: "none" },
 			{ task: true, decisions: false },
 			{ notesDir: "/notes", indexText: INDEX, readFile: () => status },
 		);
@@ -348,7 +385,7 @@ describe("pi review: the brief is cut once", () => {
 
 	test("an author's `none` is an opt-out, not a hole to fill", () => {
 		const finalized = finalizeBrief(
-			{ scope: "main", task: "none", decisions: "none" },
+			{ ...NO_FACTS, scope: "main", task: "none", decisions: "none" },
 			{ task: false, decisions: true },
 			{
 				notesDir: "/notes",
@@ -365,7 +402,7 @@ describe("pi review: the brief is cut once", () => {
 
 	test("an author's `task=none` is kept, and git is not asked", () => {
 		const finalized = finalizeBrief(
-			{ scope: "main", task: "none", decisions: "none" },
+			{ ...NO_FACTS, scope: "main", task: "none", decisions: "none" },
 			{ task: true, decisions: false },
 			{ notesDir: "/notes", indexText: INDEX, readFile: () => null },
 		);
@@ -375,7 +412,7 @@ describe("pi review: the brief is cut once", () => {
 
 	test("a given decisions path that cannot be read is named back", () => {
 		const finalized = finalizeBrief(
-			{ scope: "main", task: "given", decisions: "agent-notes/gone.md" },
+			{ ...NO_FACTS, scope: "main", task: "given", decisions: "agent-notes/gone.md" },
 			{ task: true, decisions: true },
 			{ notesDir: "/notes", indexText: INDEX, readFile: () => null },
 		);
@@ -397,7 +434,7 @@ describe("pi review: the brief is cut once", () => {
 
 	test("no study names a task, so the caller is told to ask git", () => {
 		const finalized = finalizeBrief(
-			{ scope: "main", task: "none", decisions: "none" },
+			{ ...NO_FACTS, scope: "main", task: "none", decisions: "none" },
 			{ task: false, decisions: false },
 			{ notesDir: "/notes", indexText: "", readFile: () => null },
 		);
@@ -516,6 +553,13 @@ describe("pi review: reading a /review argument", () => {
 		const parsed = parseReviewArgs("scope=main task=cutover the release path decisions=none");
 		assert.deepEqual(parsed.input, { scope: "main", task: "cutover the release path", decisions: "none" });
 		assert.equal(parsed.dropped, "");
+	});
+
+	test("files= and tests= are labels too", () => {
+		const parsed = parseReviewArgs("scope=@{u} files=a.ts b.ts tests=a..b: npm test exit 0");
+		assert.deepEqual(parsed.input, { scope: "@{u}", files: "a.ts b.ts", tests: "a..b: npm test exit 0" });
+		assert.equal(hasReviewLabel("files=a.ts"), true);
+		assert.equal(hasReviewLabel("main"), false);
 	});
 
 	test("a quoted value keeps a label of its own", () => {

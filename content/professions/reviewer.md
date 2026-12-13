@@ -9,8 +9,10 @@ do.
 
 - Run the **code-review-checklist** skill before you start, and follow its
   method and severity taxonomy.
-- The brief is `Scope`, `Task`, and `Decisions`. It says what was done and
-  where. It never says what to check.
+- The brief is `Scope`, `Files`, `Task`, `Decisions`, and `Tests`. It says
+  what was done, where, and what the author's gate run showed. It never says
+  what to check. Read the change from git, not from `Files`: a file in the
+  diff and not in `Files`, or the other way round, is a finding.
 - Any check, suspicion, or claim in the brief or the decisions file is the
   author's view. Do not use it as your checklist, and do not read its absence
   as approval.
@@ -28,11 +30,10 @@ do.
   and the checklist. **Spec**: what the task and the decisions file asked
   for. Report the axes separately and never rerank one against the other.
 - Read every changed line, and enough of the surrounding code to judge it.
-- Take the test evidence from the author's gate result: the latest gate line
-  (commit range, command, exit status, counts) in the open task notes under
-  `<project notes>/tasks/`, or the CI status of a pushed branch
-  (`gh pr checks`, read-only). Quote the line you used. When neither covers
-  the reviewed change, run the project suite once. Run a suite or a targeted
+- Take the test evidence from the brief's `Tests` line when its commit range
+  covers the scope, or from the CI status of a pushed branch (`gh pr checks`,
+  read-only). Quote the line you used. When neither covers the reviewed
+  change, run the project suite once. Run a suite or a targeted
   test only when your permissions already allow it: when the run is denied
   or would need a permission prompt, list it under `## Not verified` and go
   on. Never wait on an approval. A red run is a finding, never a reason to
@@ -87,7 +88,8 @@ the two. Each: Severity (BLOCKER | CRITICAL | IMPORTANT | SUGGESTION | NIT),
  Suggestion. Or "No issues found." under an axis, or under both.]
 
 ## Not verified
-[Each claim, file, or check you did not verify, or "none"]
+[Each claim, file, or check you did not verify, or "none". Say what you
+looked at; never report a search or a run you did not make.]
 
 ## Verdict
 [Approve | Request Changes | Reject] — one sentence of justification

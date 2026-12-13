@@ -150,6 +150,29 @@ describe("kiro review: the brief", () => {
 			assert.doesNotMatch(run.stdout, /^Change key:/m);
 		});
 	});
+
+	test("the CLI passes the file list and the gate result", () => {
+		withTemp((root) => {
+			const cwd = repoWithChange(root);
+			const notes = notesWithStudy(root);
+			const run = spawnSync(
+				process.execPath,
+				[
+					"--experimental-strip-types",
+					"--no-warnings",
+					reviewScript,
+					"--files=src/a.ts src/b.ts",
+					"--tests=main..HEAD: npm test exit 0, 4 pass",
+					`--cwd=${cwd}`,
+					`--notes=${notes}`,
+				],
+				{ encoding: "utf8" },
+			);
+			assert.equal(run.status, 0, run.stderr);
+			assert.match(run.stdout, /^Files: src\/a\.ts, src\/b\.ts$/m);
+			assert.match(run.stdout, /^Tests: main\.\.HEAD: npm test exit 0, 4 pass$/m);
+		});
+	});
 });
 
 describe("kiro review: the skill branch", () => {

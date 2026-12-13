@@ -154,8 +154,9 @@ also take `--home=` (the notes home, for tests) and `--cwd=` in tests.
 
 Kiro skills cannot fork into a sub-agent the way a Claude skill can. The Kiro
 branch of the shared `review` skill therefore runs `review.ts` to build the
-three-field brief (`Scope`, `Task`, `Decisions`), then passes the brief to the
-`ca-reviewer` sub-agent. With no scope the brief is the uncommitted change.
+five-field brief (`Scope`, `Files`, `Task`, `Decisions`, `Tests`), then
+passes the brief to the `ca-reviewer` sub-agent. With no scope the brief is
+the uncommitted change.
 
 A sub-agent run is written to the session store as `sub_agent_start` /
 `sub_agent_complete` with `subSessionId`, `subAgentName`, `prompt`,

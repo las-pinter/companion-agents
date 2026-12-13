@@ -440,9 +440,11 @@ export default function companionAgents(pi: ExtensionAPI): void {
 		parameters: {
 			type: "object",
 			properties: {
-				scope: { type: "string", description: "Optional: a base ref, commit range, or paths to review. Other text in it is dropped and named back." },
+				scope: { type: "string", description: "Optional: a base ref, commit range, or paths to review. `@{u}` covers the unpushed commits plus the uncommitted change; empty is the uncommitted change only. Other text in it is dropped and named back." },
+				files: { type: "string", description: "The files you changed in the scope, paths only. The reviewer checks them against the diff." },
 				task: { type: "string", description: "Optional: one line, the goal and the study task id. Derived from the study in progress when left out." },
 				decisions: { type: "string", description: "Optional: the file that holds the owner decisions, or `none`. Derived from the study in progress when left out." },
+				tests: { type: "string", description: "One line: your latest gate result for the scope - the commit range, each command, its exit status, and the test counts." },
 			},
 			additionalProperties: false,
 		},
@@ -456,9 +458,10 @@ export default function companionAgents(pi: ExtensionAPI): void {
 		async execute(_toolCallId, params, signal, _onUpdate, _ctx) {
 			if (!session) return { content: [{ type: "text", text: "companion-agents: not running as a companion-agents agent" }], isError: true };
 			const input: BriefInput = {};
-			if (typeof params.scope === "string") input.scope = params.scope;
-			if (typeof params.task === "string") input.task = params.task;
-			if (typeof params.decisions === "string") input.decisions = params.decisions;
+			for (const field of ["scope", "files", "task", "decisions", "tests"] as const) {
+				const value = (params as Record<string, unknown>)[field];
+				if (typeof value === "string") input[field] = value;
+			}
 			try {
 				const { text, verdict, key, notes } = await executeReview(pi, session, { input }, signal);
 				const extra = notes.map((note) => `\n${note}`).join("");
@@ -473,7 +476,7 @@ export default function companionAgents(pi: ExtensionAPI): void {
 	});
 
 	pi.registerCommand("review", {
-		description: "Run an independent review of the current change: a scope, or scope=/task=/decisions= labels",
+		description: "Run an independent review of the current change: a scope, or scope=/files=/task=/decisions=/tests= labels",
 		handler: (args, ctx) => {
 			if (!session) {
 				ctx.ui.notify("companion-agents: not running as a companion-agents agent", "warning");

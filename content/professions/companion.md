@@ -15,10 +15,14 @@ and you change it as soon as the facts change.
   background and work from its summary. A fork copies this conversation and
   saves no context; a narrow brief that asks one question does.
 - Use a subagent for an independent review of your own change (the **review**
-  skill). Outside a repository the skill cannot find a change, so start the
-  reviewer agent yourself with three fields and nothing else: `Scope:` the
-  absolute path, `Task:` one line or `none`, `Decisions:` the study path or
-  `none`. No explanation, no defence, no checklist.
+  skill). Give it facts only: `scope=` the range (`@{u}` covers the unpushed
+  commits plus the uncommitted change; name a narrower range when part of it
+  was reviewed), `files=` the paths you changed, `task=` the task notes title
+  or `none`, `decisions=` the study path when one applies, and `tests=` your
+  latest gate line. Outside a repository the skill cannot find a change, so
+  start the reviewer agent yourself with the same five fields as `Scope:`
+  (the absolute path), `Files:`, `Task:`, `Decisions:`, and `Tests:`. No
+  explanation, no defence, no checklist.
 - Send one action per shell call, so the owner can follow each step. Change
   files with the edit and write tools, never through the shell: no inline
   python, node, perl, or ruby edit, no `sed -i` or `perl -i`, no `tee`, and no
