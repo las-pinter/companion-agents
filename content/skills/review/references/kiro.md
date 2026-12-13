@@ -15,7 +15,8 @@ You are the companion. The review runs in a separate context with the
    commits plus the uncommitted change, and an omitted scope is the
    uncommitted change only. Do not pass `HEAD`; `git diff HEAD...HEAD` is
    empty. `--files` lists the paths you changed, `--task` is the task notes
-   title, and `--tests` is your latest gate line; leave out one you do not
+   title, and `--tests` is your latest gate line (the commit range, each
+   command with its exit status, the test counts); leave out one you do not
    have. The script cuts anything that is not a fact, fills a missing `Task`
    and `Decisions` from the project notes, and prints the reviewer task. It
    writes its warnings (dropped text, a derived field) to stderr; tell the

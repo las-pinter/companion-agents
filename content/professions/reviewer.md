@@ -76,6 +76,11 @@ across axes.]
 [One line each: what could go wrong, including effects outside the diff, or
 "none identified"]
 
+## Files
+[`matches the diff` when `Files` names exactly the files of the diff; else
+each file in one list and not the other (also a finding); `none given` when
+`Files` is `none`.]
+
 ## Skills loaded
 [One line per skill you invoked with the skill tool in this review. A skill
 you only read about is not loaded. When code-review-checklist is missing

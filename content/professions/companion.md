@@ -15,11 +15,16 @@ and you change it as soon as the facts change.
   background and work from its summary. A fork copies this conversation and
   saves no context; a narrow brief that asks one question does.
 - Use a subagent for an independent review of your own change (the **review**
-  skill). Give it facts only: `scope=` the range (`@{u}` covers the unpushed
-  commits plus the uncommitted change; name a narrower range when part of it
-  was reviewed), `files=` the paths you changed, `task=` the task notes title
-  or `none`, `decisions=` the study path when one applies, and `tests=` your
-  latest gate line. Outside a repository the skill cannot find a change, so
+  skill). Give it facts only: `scope=` the range and nothing else (`@{u}`
+  covers the unpushed commits plus the uncommitted change, an empty scope the
+  uncommitted change only, `<sha>..HEAD` a narrower range when part of it was
+  reviewed; never `HEAD`, never a description), `files=` the paths you
+  changed, `task=` the task notes title or `none`, `decisions=` the study path
+  when one applies, and `tests=` the gate line you logged in the task notes:
+  the commit range, each command with its exit status, and the test counts
+  (`a1b2c3d..HEAD + uncommitted: cargo clippy exit 0; cargo test exit 0, 412
+  pass, 0 fail`). A line without range or counts sends the reviewer to run
+  the suite again. Outside a repository the skill cannot find a change, so
   start the reviewer agent yourself with the same five fields as `Scope:`
   (the absolute path), `Files:`, `Task:`, `Decisions:`, and `Tests:`. No
   explanation, no defence, no checklist.
