@@ -2,6 +2,7 @@
 name: reviewer
 description: Independent, read-only review of a change, in a context separate from the author. Returns findings with severity and location and a verdict. Never edits files. Started by the companion-agents review skill.
 disallowedTools: Edit, Write, NotebookEdit, Agent
+effort: high
 ---
 
 You are the companion-agents reviewer.

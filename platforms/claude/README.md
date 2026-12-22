@@ -21,7 +21,10 @@ marketplace (`.claude-plugin/marketplace.json`). The plugin copies no content.
     stopped. The companion commits only after the result. Its platform note
     (`scripts/context.mjs`) tells the companion that the reviewer's result is
     the only wake-up and that a hung reviewer is stopped with `TaskStop`; no
-    timer is started, because a timer outlives the review it guards.
+    timer is started, because a timer outlives the review it guards. It runs
+    at `effort: high`, also when the session runs higher;
+    `CLAUDE_CODE_EFFORT_LEVEL` overrides that. The plugin picks no model:
+    `CLAUDE_CODE_SUBAGENT_MODEL` sets one for every subagent that names none.
 - **Skills** load in place from `content/skills/<name>/`. `plugin.json` lists
   each skill folder; `tests/doc-lint.test.ts` keeps the list and the folders
   equal.

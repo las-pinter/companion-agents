@@ -127,7 +127,11 @@ git clone https://github.com/las-pinter/companion-agents.git ~/companion-agents 
 The settings snippet ([platforms/claude/settings/recommended.json](platforms/claude/settings/recommended.json))
 does three things:
 
-- sets auto-compaction to start at 40% of the context window;
+- sets auto-compaction to start at 25% of the auto-compact window
+  (`CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`): 250K tokens on a 1M model with no
+  smaller window saved. On a 200K model or with a smaller saved window, 25%
+  leaves little room, so set a higher value. Each `install.sh` run sets it back
+  to 25;
 - gives Claude Code access to `~/agent-notes`, where the notes and session logs live;
 - asks before the write actions of `gh pr` (except `create`), `gh run`, and
   `gh release`; their read actions (`view`, `list` / `ls`, `status`, `diff`,
